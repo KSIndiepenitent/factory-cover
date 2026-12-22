@@ -16,15 +16,20 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      {adsenseClient() ? (
-        <head>
+      <head>
+        <meta
+          name="impact-site-verification"
+          content="f3f906b4-6e5c-4945-9d40-74fae0e5277d"
+          {...({ value: "f3f906b4-6e5c-4945-9d40-74fae0e5277d" } as Record<string, string>)}
+        />
+        {adsenseClient() ? (
           <script
             async
             src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient()}`}
             crossOrigin="anonymous"
           />
-        </head>
-      ) : null}
+        ) : null}
+      </head>
       <body>
         <SiteHeader />
         <main>{children}</main>
