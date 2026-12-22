@@ -9,6 +9,16 @@ const nextConfig = {
   outputFileTracingIncludes: {
     "/*": ["./data/generated/**/*", "./config/**/*"],
   },
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "factory-cover.vercel.app" }],
+        destination: "https://getfactorycover.com/:path*",
+        statusCode: 308,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
