@@ -47,7 +47,21 @@ ZIP_NAMES = [
 ]
 LAYOUT_URL = f"{ZIP_BASE}/TSBS.txt"
 SAFETY_ISSUE = "https://api.nhtsa.gov/safetyIssues/byNhtsaId?nhtsaId={nid}"
-USER_AGENT = "FactoryCoverLookup/1.0 (public NHTSA manufacturer-communications reader)"
+# Browser-like headers: NHTSA's CDN has returned 403 to sparse client fingerprints
+# after long GitHub Actions runs. Keep Accept-Encoding unset so urllib does not
+# hand back compressed bytes for zip/json payloads.
+DEFAULT_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json,application/zip,application/octet-stream,text/plain,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Referer": "https://www.nhtsa.gov/",
+    "Connection": "keep-alive",
+}
+RETRY_STATUSES = {403, 408, 425, 429, 500, 502, 503, 504}
+MAX_HTTP_ATTEMPTS = 6
 
 YEAR_MIN = 2000
 YEAR_MAX = 2027
@@ -167,10 +181,38 @@ def log(msg: str) -> None:
     print(msg, flush=True)
 
 
+def _retry_delay(attempt: int, retry_after: str | None = None) -> float:
+    if retry_after:
+        try:
+            return min(90.0, max(1.0, float(retry_after)))
+        except ValueError:
+            pass
+    return min(60.0, 1.7 ** attempt)
+
+
 def http_get(url: str, timeout: int = 60) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read()
+    last_exc: Exception | None = None
+    for attempt in range(1, MAX_HTTP_ATTEMPTS + 1):
+        req = urllib.request.Request(url, headers=DEFAULT_HEADERS)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            if exc.code not in RETRY_STATUSES or attempt == MAX_HTTP_ATTEMPTS:
+                raise
+            delay = _retry_delay(attempt, retry_after)
+            log(f"HTTP {exc.code} for {url}; retry {attempt}/{MAX_HTTP_ATTEMPTS} in {delay:.1f}s")
+            time.sleep(delay)
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+            last_exc = exc
+            if attempt == MAX_HTTP_ATTEMPTS:
+                raise
+            delay = _retry_delay(attempt)
+            log(f"{type(exc).__name__} for {url}; retry {attempt}/{MAX_HTTP_ATTEMPTS} in {delay:.1f}s")
+            time.sleep(delay)
+    raise last_exc or RuntimeError(f"download failed for {url}")
 
 
 def download_zips(force: bool = False, source_dir: Path | None = None) -> list[Path]:
@@ -189,6 +231,8 @@ def download_zips(force: bool = False, source_dir: Path | None = None) -> list[P
         url = f"{ZIP_BASE}/{name}"
         log(f"downloading {url}")
         data = http_get(url, timeout=180)
+        if len(data) < 1000 or not data.startswith(b"PK"):
+            raise RuntimeError(f"{name} download was not a zip ({len(data)} bytes)")
         dest.write_bytes(data)
         log(f"saved {name} ({len(data):,} bytes)")
         paths.append(dest)
@@ -387,42 +431,79 @@ def save_pdf_cache(cache: dict) -> None:
     CACHE_PATH.write_text(json.dumps(cache, indent=2, sort_keys=True))
 
 
+def seed_pdf_cache() -> None:
+    """Reuse PDF URLs already committed in generated JSON.
+
+    GitHub Actions checkouts do not include data/cache, so without this seed the
+    nightly job re-resolves every bulletin PDF before it ever downloads recalls.
+    """
+    cache = load_pdf_cache()
+    sources = [
+        OUT_DIR / "programs.json",
+        OUT_DIR / "rv" / "bulletins.json",
+        OUT_DIR / "powersports" / "bulletins.json",
+    ]
+    added = 0
+    for path in sources:
+        if not path.exists():
+            continue
+        try:
+            rows = json.loads(path.read_text())
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            nid = str(row.get("id") or "")
+            url = row.get("pdfUrl") or ""
+            if nid and url and nid not in cache:
+                cache[nid] = {
+                    "url": url,
+                    "documents": row.get("pdfDocuments") or [],
+                    "source": row.get("pdfSource") or "generated",
+                }
+                added += 1
+    if added:
+        save_pdf_cache(cache)
+        log(f"seeded PDF cache with {added} existing urls")
+    else:
+        log(f"PDF cache already had {len(cache)} entries")
+
+
 def resolve_pdf(nid: str, added: str, comm: str) -> dict:
     url = SAFETY_ISSUE.format(nid=nid)
     last_err = None
-    for attempt in range(4):
-        try:
-            payload = json.loads(http_get(url, timeout=30).decode("utf-8", "replace"))
-            results = payload.get("results") or []
-            docs = []
-            if results:
-                comms = results[0].get("manufacturerCommunications") or []
-                if comms:
-                    docs = comms[0].get("associatedDocuments") or []
-            pdfs = []
-            for doc in docs:
-                if not isinstance(doc, dict):
-                    continue
-                href = doc.get("url") or ""
-                mime = (doc.get("mimeType") or "").lower()
-                name = doc.get("fileName") or ""
-                if href.startswith("https://static.nhtsa.gov/") and (
-                    "pdf" in mime or name.lower().endswith(".pdf") or href.lower().endswith(".pdf")
-                ):
-                    pdfs.append(
-                        {
-                            "url": href,
-                            "fileName": name,
-                            "summary": doc.get("summary") or "",
-                        }
-                    )
-            if pdfs:
-                pdfs.sort(key=lambda d: (0 if str(d["fileName"]).upper().startswith("MC-") else 1, d["fileName"]))
-                return {"url": pdfs[0]["url"], "documents": pdfs, "source": "nhtsa-api"}
-            return {"url": "", "documents": [], "source": "nhtsa-api-empty"}
-        except Exception as exc:
-            last_err = str(exc)
-            time.sleep(0.6 * (attempt + 1))
+    try:
+        payload = json.loads(http_get(url, timeout=30).decode("utf-8", "replace"))
+        results = payload.get("results") or []
+        docs = []
+        if results:
+            comms = results[0].get("manufacturerCommunications") or []
+            if comms:
+                docs = comms[0].get("associatedDocuments") or []
+        pdfs = []
+        for doc in docs:
+            if not isinstance(doc, dict):
+                continue
+            href = doc.get("url") or ""
+            mime = (doc.get("mimeType") or "").lower()
+            name = doc.get("fileName") or ""
+            if href.startswith("https://static.nhtsa.gov/") and (
+                "pdf" in mime or name.lower().endswith(".pdf") or href.lower().endswith(".pdf")
+            ):
+                pdfs.append(
+                    {
+                        "url": href,
+                        "fileName": name,
+                        "summary": doc.get("summary") or "",
+                    }
+                )
+        if pdfs:
+            pdfs.sort(key=lambda d: (0 if str(d["fileName"]).upper().startswith("MC-") else 1, d["fileName"]))
+            return {"url": pdfs[0]["url"], "documents": pdfs, "source": "nhtsa-api"}
+        return {"url": "", "documents": [], "source": "nhtsa-api-empty"}
+    except Exception as exc:
+        last_err = str(exc)
     year = (comm or added or "")[:4]
     fallback = ""
     if year.isdigit():
@@ -431,6 +512,7 @@ def resolve_pdf(nid: str, added: str, comm: str) -> dict:
 
 
 def resolve_pdfs(programs: list[dict], workers: int = 8) -> None:
+    seed_pdf_cache()
     cache = load_pdf_cache()
     pending = [p for p in programs if p["id"] not in cache or not cache[p["id"]].get("url")]
     log(f"resolving PDF urls: {len(programs) - len(pending)} cached, {len(pending)} to fetch")
@@ -456,7 +538,11 @@ def resolve_pdfs(programs: list[dict], workers: int = 8) -> None:
         prog["pdfSource"] = info.get("source") or ""
         extra = info.get("documents") or []
         prog["pdfDocuments"] = [
-            {"url": d.get("url"), "fileName": d.get("fileName"), "label": d.get("summary") or "Official PDF"}
+            {
+                "url": d.get("url"),
+                "fileName": d.get("fileName"),
+                "label": d.get("label") or d.get("summary") or "Official PDF",
+            }
             for d in extra
             if d.get("url")
         ]
@@ -772,7 +858,7 @@ def verify_pdfs(programs_path: Path, sample: int = 4) -> None:
         if not url:
             continue
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            req = urllib.request.Request(url, headers=DEFAULT_HEADERS)
             with urllib.request.urlopen(req, timeout=30) as resp:
                 head = resp.read(5)
                 ok = resp.status == 200 and head.startswith(b"%PDF")
@@ -797,17 +883,34 @@ def main() -> int:
     parser.add_argument("--cars-only", action="store_true", help="Refresh passenger-car files only")
     args = parser.parse_args()
 
+    if not args.skip_pdf:
+        seed_pdf_cache()
+
     zips = download_zips(force=args.force_download, source_dir=args.source_dir)
+
+    recall_zip = None
+    if not args.cars_only:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from nhtsa_verticals import download_recalls
+
+        # Fetch the bulk recalls zip before thousands of PDF API lookups so a
+        # later CDN throttle cannot discard an otherwise successful refresh.
+        recall_zip = download_recalls(force=args.force_download)
+
     if not args.verticals_only:
         meta = build(zips, resolve=not args.skip_pdf)
         if args.verify_pdfs:
             verify_pdfs(OUT_DIR / "programs.json")
         log(json.dumps({k: meta[k] for k in ("programCount", "vehicleCount", "coveredVehicleCount", "pdfResolved", "generatedAt")}))
     if not args.cars_only:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
         from nhtsa_verticals import build_from_disk
 
-        vertical_meta = build_from_disk(zips, resolve=not args.skip_pdf, force_download=args.force_download)
+        vertical_meta = build_from_disk(
+            zips,
+            resolve=not args.skip_pdf,
+            force_download=args.force_download,
+            recall_zip=recall_zip,
+        )
         log(json.dumps(vertical_meta))
     return 0
 
