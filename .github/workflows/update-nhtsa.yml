@@ -24,7 +24,7 @@ jobs:
           python-version: "3.12"
 
       - name: Refresh NHTSA data
-        run: python3 scripts/update_nhtsa.py
+        run: python3 scripts/update_nhtsa.py --force-download
 
       - name: Commit when the data changed
         run: |

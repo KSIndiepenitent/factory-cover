@@ -4,15 +4,14 @@
 from __future__ import annotations
 
 import json
+import os
 import re
-import urllib.request
 import zipfile
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
 from update_nhtsa import (
-    CACHE_PATH,
     RAW_DIR,
     ROOT,
     YEAR_MAX,
@@ -23,10 +22,10 @@ from update_nhtsa import (
     format_date,
     http_get,
     iter_rows,
-    load_pdf_cache,
     log,
     make_title,
     resolve_pdfs,
+    seed_pdf_cache,
     slugify,
     write_json,
 )
@@ -34,8 +33,14 @@ from update_nhtsa import (
 OUT_DIR = ROOT / "data" / "generated"
 PUBLIC_DATA = ROOT / "public" / "data"
 RECALL_ZIP = "FLAT_RCL_POST_2010.zip"
-RECALL_URL = f"https://static.nhtsa.gov/odi/ffdd/rcl/{RECALL_ZIP}"
-CPSC_URL = "https://www.saferproducts.gov/RestWebServices/Recall?format=json"
+RECALL_URL = os.environ.get(
+    "NHTSA_RECALL_URL",
+    f"https://static.nhtsa.gov/odi/ffdd/rcl/{RECALL_ZIP}",
+)
+CPSC_URL = os.environ.get(
+    "CPSC_RECALL_URL",
+    "https://www.saferproducts.gov/RestWebServices/Recall?format=json",
+)
 
 RV_MAKE_ALIASES = {
     "FOREST RIVER": "Forest River",
@@ -322,16 +327,27 @@ def clip(text: str, limit: int) -> str:
     return text[: limit - 3].rsplit(" ", 1)[0] + "..."
 
 
-def download_recalls(force: bool = False) -> Path:
+def download_recalls(force: bool = False) -> Path | None:
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     dest = RAW_DIR / RECALL_ZIP
     if dest.exists() and dest.stat().st_size > 1000 and not force:
         log(f"cached {RECALL_ZIP} ({dest.stat().st_size:,} bytes)")
         return dest
     log(f"downloading {RECALL_URL}")
-    dest.write_bytes(http_get(RECALL_URL, timeout=180))
-    log(f"saved {RECALL_ZIP} ({dest.stat().st_size:,} bytes)")
-    return dest
+    try:
+        data = http_get(RECALL_URL, timeout=180)
+        if len(data) < 1000 or not data.startswith(b"PK"):
+            raise RuntimeError(f"{RECALL_ZIP} download was not a zip ({len(data)} bytes)")
+        dest.write_bytes(data)
+        log(f"saved {RECALL_ZIP} ({dest.stat().st_size:,} bytes)")
+        return dest
+    except Exception as exc:
+        log(f"WARNING: recalls zip download failed after retries: {exc}")
+        if dest.exists() and dest.stat().st_size > 1000:
+            log(f"WARNING: using previously downloaded {RECALL_ZIP}")
+            return dest
+        log("WARNING: preserving previously committed recall data for RV and powersports")
+        return None
 
 
 def iter_recall_rows(zip_path: Path):
@@ -351,39 +367,6 @@ def iter_recall_rows(zip_path: Path):
                 if len(parts) < 23:
                     continue
                 yield parts
-
-
-def seed_pdf_cache() -> None:
-    cache = load_pdf_cache()
-    sources = [
-        OUT_DIR / "programs.json",
-        OUT_DIR / "rv" / "bulletins.json",
-        OUT_DIR / "powersports" / "bulletins.json",
-    ]
-    added = 0
-    for path in sources:
-        if not path.exists():
-            continue
-        try:
-            rows = json.loads(path.read_text())
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(rows, list):
-            continue
-        for row in rows:
-            nid = str(row.get("id") or "")
-            url = row.get("pdfUrl") or ""
-            if nid and url and nid not in cache:
-                cache[nid] = {
-                    "url": url,
-                    "documents": row.get("pdfDocuments") or [],
-                    "source": row.get("pdfSource") or "generated",
-                }
-                added += 1
-    if added:
-        CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        CACHE_PATH.write_text(json.dumps(cache, indent=2, sort_keys=True))
-        log(f"seeded PDF cache with {added} existing urls")
 
 
 def empty_vehicle(year: int, display_make: str, model_disp: str) -> dict:
@@ -406,7 +389,45 @@ def add_id(bucket: list, value: str) -> None:
         bucket.append(value)
 
 
-def build_verticals(zip_paths: list[Path], recall_zip: Path, resolve: bool = True) -> dict:
+def read_json(path: Path, default):
+    if not path.exists():
+        return default
+    try:
+        return json.loads(path.read_text())
+    except json.JSONDecodeError:
+        return default
+
+
+def restore_vehicle_links(catalog: dict, vertical: str, field: str) -> None:
+    previous = read_json(OUT_DIR / vertical / "vehicles.json", [])
+    if not isinstance(previous, list):
+        return
+    restored = 0
+    for row in previous:
+        if not isinstance(row, dict):
+            continue
+        ids = row.get(field) or []
+        if not ids:
+            continue
+        year = row.get("year")
+        display_make = row.get("make") or ""
+        model_disp = row.get("model") or ""
+        make_slug = row.get("makeSlug") or slugify(display_make)
+        model_slug = row.get("modelSlug") or slugify(model_disp)
+        if not year or not make_slug or not model_slug:
+            continue
+        vkey = vehicle_key(int(year), make_slug, model_slug)
+        entry = catalog.get(vkey)
+        if entry is None:
+            entry = empty_vehicle(int(year), display_make, model_disp)
+            catalog[vkey] = entry
+        for value in ids:
+            add_id(entry[field], value)
+        restored += 1
+    log(f"preserved {field} on {restored} previously committed {vertical} vehicles")
+
+
+def build_verticals(zip_paths: list[Path], recall_zip: Path | None, resolve: bool = True) -> dict:
     catalogs = {"rv": {}, "powersports": {}}
     bulletins = {"rv": {}, "powersports": {}}
     recalls = {"rv": {}, "powersports": {}}
@@ -474,80 +495,93 @@ def build_verticals(zip_paths: list[Path], recall_zip: Path, resolve: bool = Tru
 
     log(f"vertical TSB rows scanned {rows:,}; kept product rows {kept:,}")
 
-    recall_rows = 0
-    recall_kept = 0
-    for parts in iter_recall_rows(recall_zip):
-        recall_rows += 1
-        camp = (parts[1] or "").strip()
-        make = parts[2]
-        model = parts[3]
-        year = parts[4]
-        mfr_camp = (parts[5] or "").strip()
-        component = (parts[6] or "").strip()
-        rtype = (parts[10] or "").strip()
-        report_date = format_date(parts[15] if len(parts) > 15 else "")
-        defect = clean_summary(parts[19] if len(parts) > 19 else "")
-        consequence = clean_summary(parts[20] if len(parts) > 20 else "")
-        remedy = clean_summary(parts[21] if len(parts) > 21 else "")
-        notes = clean_summary(parts[22] if len(parts) > 22 else "")
-        do_not_drive = (parts[27] if len(parts) > 27 else "").strip()
-        park_outside = (parts[28] if len(parts) > 28 else "").strip()
-        if rtype and rtype != "V":
-            continue
-        classified = classify_row(make, model)
-        if not classified:
-            continue
-        year_n = parse_year(year)
-        if year_n is None or not camp:
-            continue
-        vertical, display_make, model_clean = classified
-        model_disp = display_model(model_clean)
-        make_slug = slugify(display_make)
-        model_slug = slugify(model_disp)
-        if not model_slug:
-            continue
-        recall_kept += 1
-        vkey = vehicle_key(year_n, make_slug, model_slug)
-        catalog = catalogs[vertical]
-        entry = catalog.get(vkey)
-        if entry is None:
-            entry = empty_vehicle(year_n, display_make, model_disp)
-            catalog[vkey] = entry
-        add_id(entry["recallIds"], camp)
-        store = recalls[vertical]
-        rec = store.get(camp)
-        if rec is None:
-            rec = {
-                "id": camp,
-                "mfrCampaign": mfr_camp,
-                "component": component,
-                "date": report_date,
-                "defect": clip(defect, 700),
-                "consequence": clip(consequence, 400),
-                "remedy": clip(remedy, 500),
-                "notes": clip(notes, 280),
-                "doNotDrive": do_not_drive.upper() == "YES",
-                "parkOutside": park_outside.upper() == "YES",
-                "url": f"https://www.nhtsa.gov/recalls?nhtsaId={camp}",
-                "vehicles": {},
+    preserve_recalls = recall_zip is None
+    if preserve_recalls:
+        log("WARNING: recalls feed unavailable; keeping previously committed NHTSA recall files")
+        for vertical in ("rv", "powersports"):
+            restore_vehicle_links(catalogs[vertical], vertical, "recallIds")
+    else:
+        recall_rows = 0
+        recall_kept = 0
+        for parts in iter_recall_rows(recall_zip):
+            recall_rows += 1
+            camp = (parts[1] or "").strip()
+            make = parts[2]
+            model = parts[3]
+            year = parts[4]
+            mfr_camp = (parts[5] or "").strip()
+            component = (parts[6] or "").strip()
+            rtype = (parts[10] or "").strip()
+            report_date = format_date(parts[15] if len(parts) > 15 else "")
+            defect = clean_summary(parts[19] if len(parts) > 19 else "")
+            consequence = clean_summary(parts[20] if len(parts) > 20 else "")
+            remedy = clean_summary(parts[21] if len(parts) > 21 else "")
+            notes = clean_summary(parts[22] if len(parts) > 22 else "")
+            do_not_drive = (parts[27] if len(parts) > 27 else "").strip()
+            park_outside = (parts[28] if len(parts) > 28 else "").strip()
+            if rtype and rtype != "V":
+                continue
+            classified = classify_row(make, model)
+            if not classified:
+                continue
+            year_n = parse_year(year)
+            if year_n is None or not camp:
+                continue
+            vertical, display_make, model_clean = classified
+            model_disp = display_model(model_clean)
+            make_slug = slugify(display_make)
+            model_slug = slugify(model_disp)
+            if not model_slug:
+                continue
+            recall_kept += 1
+            vkey = vehicle_key(year_n, make_slug, model_slug)
+            catalog = catalogs[vertical]
+            entry = catalog.get(vkey)
+            if entry is None:
+                entry = empty_vehicle(year_n, display_make, model_disp)
+                catalog[vkey] = entry
+            add_id(entry["recallIds"], camp)
+            store = recalls[vertical]
+            rec = store.get(camp)
+            if rec is None:
+                rec = {
+                    "id": camp,
+                    "mfrCampaign": mfr_camp,
+                    "component": component,
+                    "date": report_date,
+                    "defect": clip(defect, 700),
+                    "consequence": clip(consequence, 400),
+                    "remedy": clip(remedy, 500),
+                    "notes": clip(notes, 280),
+                    "doNotDrive": do_not_drive.upper() == "YES",
+                    "parkOutside": park_outside.upper() == "YES",
+                    "url": f"https://www.nhtsa.gov/recalls?nhtsaId={camp}",
+                    "vehicles": {},
+                }
+                store[camp] = rec
+            rec["vehicles"][vkey] = {
+                "key": vkey,
+                "year": year_n,
+                "make": display_make,
+                "model": model_disp,
+                "makeSlug": make_slug,
+                "modelSlug": model_slug,
             }
-            store[camp] = rec
-        rec["vehicles"][vkey] = {
-            "key": vkey,
-            "year": year_n,
-            "make": display_make,
-            "model": model_disp,
-            "makeSlug": make_slug,
-            "modelSlug": model_slug,
-        }
 
-    log(f"recall rows scanned {recall_rows:,}; kept vehicle rows {recall_kept:,}")
+        log(f"recall rows scanned {recall_rows:,}; kept vehicle rows {recall_kept:,}")
 
     cpsc_by_vertical = {"rv": [], "powersports": []}
+    preserve_cpsc = False
     try:
         cpsc_by_vertical["powersports"] = attach_cpsc(catalogs["powersports"])
     except Exception as exc:
-        log(f"CPSC attach skipped: {exc}")
+        preserve_cpsc = True
+        log(f"WARNING: CPSC feed failed after retries: {exc}")
+        log("WARNING: preserving previously committed CPSC recall data")
+        previous_cpsc = read_json(OUT_DIR / "powersports" / "cpsc.json", [])
+        cpsc_by_vertical["powersports"] = previous_cpsc if isinstance(previous_cpsc, list) else []
+        restore_vehicle_links(catalogs["powersports"], "powersports", "cpscIds")
+        restore_vehicle_links(catalogs["rv"], "rv", "cpscIds")
 
     if resolve:
         seed_pdf_cache()
@@ -560,11 +594,13 @@ def build_verticals(zip_paths: list[Path], recall_zip: Path, resolve: bool = Tru
         summary[vertical] = write_vertical(
             vertical,
             catalogs[vertical],
-            bulletins[vertical],
             recalls[vertical],
             cpsc_by_vertical[vertical],
             generated_at,
             rows,
+            bulletins[vertical],
+            preserve_recalls=preserve_recalls,
+            preserve_cpsc=preserve_cpsc,
         )
     return summary
 
@@ -698,11 +734,13 @@ def extract_cpsc_models(brand: str, blob: str) -> list[str]:
 def write_vertical(
     vertical: str,
     catalog: dict,
-    bulletins: dict,
     recalls: dict,
     cpsc: list[dict],
     generated_at: str,
     rows_scanned: int,
+    bulletins: dict,
+    preserve_recalls: bool = False,
+    preserve_cpsc: bool = False,
 ) -> dict:
     bulletin_list = []
     for prog in bulletins.values():
@@ -723,7 +761,11 @@ def write_vertical(
                 "pdfUrl": prog.get("pdfUrl") or "",
                 "pdfSource": prog.get("pdfSource") or "",
                 "pdfDocuments": [
-                    {"url": d.get("url"), "fileName": d.get("fileName"), "label": d.get("label") or "Official PDF"}
+                    {
+                        "url": d.get("url"),
+                        "fileName": d.get("fileName"),
+                        "label": d.get("label") or d.get("summary") or "Official PDF",
+                    }
                     for d in (prog.get("pdfDocuments") or [])[:3]
                     if d.get("url")
                 ],
@@ -731,25 +773,33 @@ def write_vertical(
         )
     bulletin_list.sort(key=lambda p: (p["dateAdded"], p["id"]), reverse=True)
 
-    recall_list = []
-    for rec in recalls.values():
-        recall_list.append(
-            {
-                "id": rec["id"],
-                "mfrCampaign": rec["mfrCampaign"],
-                "component": rec["component"],
-                "date": rec["date"],
-                "defect": rec["defect"],
-                "consequence": rec["consequence"],
-                "remedy": rec["remedy"],
-                "notes": rec["notes"],
-                "doNotDrive": rec["doNotDrive"],
-                "parkOutside": rec["parkOutside"],
-                "url": rec["url"],
-                "vehicleCount": len(rec["vehicles"]),
-            }
-        )
-    recall_list.sort(key=lambda r: (r["date"], r["id"]), reverse=True)
+    if preserve_recalls:
+        previous_recalls = read_json(OUT_DIR / vertical / "recalls.json", [])
+        recall_list = previous_recalls if isinstance(previous_recalls, list) else []
+    else:
+        recall_list = []
+        for rec in recalls.values():
+            recall_list.append(
+                {
+                    "id": rec["id"],
+                    "mfrCampaign": rec["mfrCampaign"],
+                    "component": rec["component"],
+                    "date": rec["date"],
+                    "defect": rec["defect"],
+                    "consequence": rec["consequence"],
+                    "remedy": rec["remedy"],
+                    "notes": rec["notes"],
+                    "doNotDrive": rec["doNotDrive"],
+                    "parkOutside": rec["parkOutside"],
+                    "url": rec["url"],
+                    "vehicleCount": len(rec["vehicles"]),
+                }
+            )
+        recall_list.sort(key=lambda r: (r["date"], r["id"]), reverse=True)
+
+    if preserve_cpsc:
+        previous_cpsc = read_json(OUT_DIR / vertical / "cpsc.json", [])
+        cpsc = previous_cpsc if isinstance(previous_cpsc, list) else []
 
     vehicles = []
     for entry in catalog.values():
@@ -790,9 +840,15 @@ def write_vertical(
     out.mkdir(parents=True, exist_ok=True)
     write_json(out / "meta.json", meta)
     write_json(out / "bulletins.json", bulletin_list)
-    write_json(out / "recalls.json", recall_list)
+    if preserve_recalls and (out / "recalls.json").exists():
+        log(f"  kept previously committed {vertical} recalls.json")
+    else:
+        write_json(out / "recalls.json", recall_list)
     write_json(out / "vehicles.json", vehicles)
-    write_json(out / "cpsc.json", cpsc)
+    if preserve_cpsc and (out / "cpsc.json").exists():
+        log(f"  kept previously committed {vertical} cpsc.json")
+    else:
+        write_json(out / "cpsc.json", cpsc)
     write_json(PUBLIC_DATA / f"{vertical}-meta.json", meta)
 
     picker = {"years": years, "makesByYear": {}, "modelsByYearMake": {}}
@@ -818,6 +874,12 @@ def write_vertical(
     return meta
 
 
-def build_from_disk(zip_paths: list[Path], resolve: bool = True, force_download: bool = False) -> dict:
-    recall_zip = download_recalls(force=force_download)
+def build_from_disk(
+    zip_paths: list[Path],
+    resolve: bool = True,
+    force_download: bool = False,
+    recall_zip: Path | None | object = ...,
+) -> dict:
+    if recall_zip is ...:
+        recall_zip = download_recalls(force=force_download)
     return build_verticals(zip_paths, recall_zip, resolve=resolve)

@@ -16,7 +16,7 @@ RV and powersports pages keep manufacturer service bulletins and campaigns for t
 
 Official PDF links are resolved from `https://api.nhtsa.gov/safetyIssues/byNhtsaId?nhtsaId=…` because older bulletins are not always stored as `MC-{id}-0001.pdf`.
 
-A GitHub Action runs the same refresh every night at 3:00 AM CT and commits only when the data itself changed.
+A GitHub Action runs the same refresh every night at 3:00 AM CT and commits only when the data itself changed. The refresh downloads the bulk NHTSA zips first, reuses PDF links already stored in the generated files, retries transient 403/429/5xx responses, and keeps the last committed recalls or CPSC data if one of those secondary feeds is temporarily unavailable.
 
 ## Run the site
 
