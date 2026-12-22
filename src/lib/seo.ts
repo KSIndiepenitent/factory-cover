@@ -1,0 +1,73 @@
+import type { Metadata } from "next";
+import type { Program, VehicleRecord } from "./types";
+import { pageUrl, resolveSiteUrl } from "./site";
+
+export async function pageMetadata(path: string, title: string, description: string): Promise<Metadata> {
+  const site = await resolveSiteUrl();
+  const url = pageUrl(site, path);
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title,
+      description,
+      url: site ? url : undefined,
+      type: "website",
+      siteName: "Factory Cover",
+    },
+  };
+}
+
+export function vehicleTitle(vehicle: VehicleRecord, count: number): string {
+  const programs = count === 1 ? "1 Program" : `${count} Programs`;
+  return `${vehicle.year} ${vehicle.make} ${vehicle.model} Warranty Extensions & Special Coverage (${programs}) | Factory Cover`;
+}
+
+export function vehicleDescription(vehicle: VehicleRecord, programs: Program[]): string {
+  const name = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+  if (!programs.length) {
+    return `Warranty extension lookup for the ${name}. No matching special coverage or customer satisfaction filing is in this NHTSA extract. Confirm the VIN with an authorized dealer.`;
+  }
+  const parts = [...new Set(programs.flatMap((program) => program.components))].slice(0, 3);
+  const partText = parts.length ? ` Components named in the filings include ${parts.join(", ")}.` : "";
+  return `${programs.length} warranty extension and special coverage filings for the ${name}, taken from public NHTSA manufacturer communications.${partText}`;
+}
+
+export function vehicleFaqs(vehicle: VehicleRecord, programs: Program[]): { question: string; answer: string }[] {
+  const name = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+  const components = [...new Set(programs.flatMap((program) => program.components))].slice(0, 4);
+  if (!programs.length) {
+    return [
+      {
+        question: `Does this lookup list a factory program for the ${name}?`,
+        answer: `This lookup does not list a warranty extension, special coverage program, or customer satisfaction campaign for the ${name}. An authorized dealer can still check the VIN for a program that applies only to certain vehicles.`,
+      },
+      {
+        question: `Should the owner still ask a dealer about the ${name}?`,
+        answer: `Bring the VIN to an authorized ${vehicle.make} dealer and ask the dealer to check factory coverage, open recalls, and any mileage limit on file for that exact vehicle.`,
+      },
+    ];
+  }
+  const componentAnswer = components.length
+    ? `These filings name ${components.join(", ")} in the NHTSA component field for the ${name}.`
+    : `NHTSA left the component field blank on the filings that name the ${name} in this lookup.`;
+  return [
+    {
+      question: `How many factory programs name the ${name}?`,
+      answer: `This page lists ${programs.length} manufacturer communications that name the ${name} and match a warranty extension, special coverage program, or customer satisfaction campaign in the public NHTSA file.`,
+    },
+    {
+      question: `Which parts do the ${name} filings mention?`,
+      answer: componentAnswer,
+    },
+    {
+      question: `Does a listing mean the factory will pay for a ${name} repair?`,
+      answer: `A listing means the manufacturer filed a communication for this model year with NHTSA. An authorized dealer still has to confirm the VIN, the mileage, and the build date before the factory is billed for the repair.`,
+    },
+    {
+      question: `Where is the official document for the ${name}?`,
+      answer: `Each record shows the NHTSA document ID and the date NHTSA received the filing. When NHTSA has posted the file, the button opens the official PDF on static.nhtsa.gov.`,
+    },
+  ];
+}

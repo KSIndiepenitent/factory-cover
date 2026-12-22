@@ -1,0 +1,76 @@
+name: Update NHTSA data
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-nhtsa
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Refresh NHTSA data
+        run: python3 scripts/update_nhtsa.py
+
+      - name: Commit when the data changed
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+
+          paths = [
+              "data/generated/meta.json",
+              "data/generated/programs.json",
+              "data/generated/vehicles.json",
+              "data/generated/featured.json",
+              "data/generated/recent.json",
+              "public/data/meta.json",
+              "public/data/picker.json",
+              "public/data/search-index.json",
+          ]
+
+          def strip_stamp(text):
+              try:
+                  data = json.loads(text)
+              except ValueError:
+                  return text
+              if isinstance(data, dict):
+                  data.pop("generatedAt", None)
+              return json.dumps(data, sort_keys=True)
+
+          changed = []
+          for path in paths:
+              current = pathlib.Path(path)
+              if not current.exists():
+                  continue
+              head = subprocess.run(["git", "show", f"HEAD:{path}"], capture_output=True, text=True)
+              before = head.stdout if head.returncode == 0 else ""
+              if strip_stamp(before) != strip_stamp(current.read_text(encoding="utf-8")):
+                  changed.append(path)
+
+          if not changed:
+              for path in paths:
+                  subprocess.run(["git", "checkout", "--", path], check=False)
+              print("No data changes.")
+              raise SystemExit(0)
+
+          subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
+          subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
+          subprocess.run(["git", "add", "--"] + paths, check=True)
+          subprocess.run(["git", "commit", "-m", "Refresh NHTSA warranty data"], check=True)
+          subprocess.run(["git", "push", "origin", "HEAD"], check=True)
+          print("Updated: " + ", ".join(changed))
+          PY
