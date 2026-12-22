@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 
 const HOST_RE = /^[A-Za-z0-9.-]+(?::\d+)?$/;
-const DEFAULT_SITE_URL = "https://factory-cover.vercel.app";
+const DEFAULT_SITE_URL = "https://getfactorycover.com";
 
 export function configuredSiteUrl(): string {
   const raw = (process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL).trim().replace(/\/+$/, "");
