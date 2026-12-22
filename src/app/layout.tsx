@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     template: "%s | Factory Cover",
   },
   description:
-    "Look up manufacturer warranty extensions, special-coverage programs, and customer-satisfaction campaigns filed with NHTSA.",
+    "Look up manufacturer warranty extensions, RV and powersports service bulletins, and safety recalls filed with NHTSA.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

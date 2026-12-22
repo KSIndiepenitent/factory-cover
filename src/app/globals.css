@@ -68,6 +68,7 @@ img { max-width: 100%; }
   align-items: center;
 }
 .nav a:hover { color: var(--copper); }
+.nav-vertical { font-weight: 800; }
 
 .hero { padding: 36px 0 10px; }
 .kicker {
@@ -149,6 +150,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   grid-template-columns: repeat(4, 1fr);
   gap: 12px;
 }
+.cards-3 { grid-template-columns: repeat(3, 1fr); }
 .card {
   background: var(--card);
   border: 1px solid var(--line);
@@ -245,7 +247,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .bulletin a { display: inline-flex; align-items: center; min-height: 44px; }
 
 @media (max-width: 900px) {
-  .picker, .cards, .two, .make-grid { grid-template-columns: 1fr 1fr; }
+  .picker, .cards, .cards-3, .two, .make-grid { grid-template-columns: 1fr 1fr; }
   .picker { grid-template-columns: 1fr 1fr; }
   .picker button { grid-column: 1 / -1; }
   h1 { max-width: none; }
@@ -253,7 +255,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (max-width: 640px) {
   .wrap { width: min(var(--max), calc(100% - 20px)); }
   .header-row { align-items: flex-start; flex-direction: column; padding: 12px 0; }
-  .picker, .cards, .two, .make-grid { grid-template-columns: 1fr; }
+  .picker, .cards, .cards-3, .two, .make-grid { grid-template-columns: 1fr; }
   .search-row { flex-direction: column; }
   .hero { padding-top: 22px; }
 }

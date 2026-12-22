@@ -15,7 +15,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -37,9 +37,23 @@ jobs:
               "data/generated/vehicles.json",
               "data/generated/featured.json",
               "data/generated/recent.json",
+              "data/generated/rv/meta.json",
+              "data/generated/rv/bulletins.json",
+              "data/generated/rv/recalls.json",
+              "data/generated/rv/vehicles.json",
+              "data/generated/rv/cpsc.json",
+              "data/generated/powersports/meta.json",
+              "data/generated/powersports/bulletins.json",
+              "data/generated/powersports/recalls.json",
+              "data/generated/powersports/vehicles.json",
+              "data/generated/powersports/cpsc.json",
               "public/data/meta.json",
               "public/data/picker.json",
               "public/data/search-index.json",
+              "public/data/rv-meta.json",
+              "public/data/rv-picker.json",
+              "public/data/powersports-meta.json",
+              "public/data/powersports-picker.json",
           ]
 
           def strip_stamp(text):
@@ -70,7 +84,7 @@ jobs:
           subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
           subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
           subprocess.run(["git", "add", "--"] + paths, check=True)
-          subprocess.run(["git", "commit", "-m", "Refresh NHTSA warranty data"], check=True)
+          subprocess.run(["git", "commit", "-m", "Refresh NHTSA warranty, RV, and powersports data"], check=True)
           subprocess.run(["git", "push", "origin", "HEAD"], check=True)
           print("Updated: " + ", ".join(changed))
           PY

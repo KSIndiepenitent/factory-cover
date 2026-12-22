@@ -4,7 +4,9 @@
 Public sources, no API key:
   https://static.nhtsa.gov/odi/ffdd/tsbs/TSBS_RECEIVED_*.zip
   https://static.nhtsa.gov/odi/ffdd/tsbs/TSBS.txt
+  https://static.nhtsa.gov/odi/ffdd/rcl/FLAT_RCL_POST_2010.zip
   https://api.nhtsa.gov/safetyIssues/byNhtsaId?nhtsaId=...
+  https://www.saferproducts.gov/RestWebServices/Recall?format=json
 
 The flat file does not include PDF filenames. Newer documents usually live at
 https://static.nhtsa.gov/odi/tsbs/{year}/MC-{NHTSA_ID}-0001.pdf, but older
@@ -791,13 +793,22 @@ def main() -> int:
     parser.add_argument("--source-dir", type=Path, help="Use already-downloaded zips from this folder")
     parser.add_argument("--skip-pdf", action="store_true", help="Skip NHTSA PDF URL resolution")
     parser.add_argument("--verify-pdfs", action="store_true")
+    parser.add_argument("--verticals-only", action="store_true", help="Refresh RV and powersports files only")
+    parser.add_argument("--cars-only", action="store_true", help="Refresh passenger-car files only")
     args = parser.parse_args()
 
     zips = download_zips(force=args.force_download, source_dir=args.source_dir)
-    meta = build(zips, resolve=not args.skip_pdf)
-    if args.verify_pdfs:
-        verify_pdfs(OUT_DIR / "programs.json")
-    log(json.dumps({k: meta[k] for k in ("programCount", "vehicleCount", "coveredVehicleCount", "pdfResolved", "generatedAt")}))
+    if not args.verticals_only:
+        meta = build(zips, resolve=not args.skip_pdf)
+        if args.verify_pdfs:
+            verify_pdfs(OUT_DIR / "programs.json")
+        log(json.dumps({k: meta[k] for k in ("programCount", "vehicleCount", "coveredVehicleCount", "pdfResolved", "generatedAt")}))
+    if not args.cars_only:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from nhtsa_verticals import build_from_disk
+
+        vertical_meta = build_from_disk(zips, resolve=not args.skip_pdf, force_download=args.force_download)
+        log(json.dumps(vertical_meta))
     return 0
 
 

@@ -1,6 +1,6 @@
 # Factory Cover
 
-Public lookup for manufacturer warranty extensions, special-coverage programs, and customer-satisfaction campaigns filed with NHTSA.
+Public lookup for manufacturer warranty extensions, special-coverage programs, and customer-satisfaction campaigns filed with NHTSA. The same site also lists RV and powersports service bulletins and safety recalls.
 
 ## Refresh the data
 
@@ -8,11 +8,15 @@ Public lookup for manufacturer warranty extensions, special-coverage programs, a
 python3 scripts/update_nhtsa.py --verify-pdfs
 ```
 
-The script downloads NHTSA’s public manufacturer-communication zips (`TSBS_RECEIVED_1995-1999.zip` through `TSBS_RECEIVED_2025-2026.zip`), keeps mainstream passenger cars and trucks for model years 2000–2027, and writes the lookup files under `data/generated/`.
+The script downloads NHTSA’s public manufacturer-communication zips (`TSBS_RECEIVED_1995-1999.zip` through `TSBS_RECEIVED_2025-2026.zip`) and the recalls flat file (`FLAT_RCL_POST_2010.zip`). It keeps mainstream passenger cars and trucks for model years 2000–2027, then builds the RV and powersports lookups from the same files.
 
-A record is kept when NHTSA types it `Warranty Program/Extension`, or when the summary mentions `warranty extension`, `extended warranty coverage`, `special coverage`, `warranty enhancement`, or `customer satisfaction`.
+A car record is kept when NHTSA types it `Warranty Program/Extension`, or when the summary mentions `warranty extension`, `extended warranty coverage`, `special coverage`, `warranty enhancement`, or `customer satisfaction`.
+
+RV and powersports pages keep manufacturer service bulletins and campaigns for the covered makes, plus matching NHTSA safety recalls. Powersports pages can also show a CPSC off-road recall when the year, make, and model match cleanly. Records with year `9999`, or with the make repeated as the model, are dropped.
 
 Official PDF links are resolved from `https://api.nhtsa.gov/safetyIssues/byNhtsaId?nhtsaId=…` because older bulletins are not always stored as `MC-{id}-0001.pdf`.
+
+A GitHub Action runs the same refresh every night at 3:00 AM CT and commits only when the data itself changed.
 
 ## Run the site
 
@@ -21,22 +25,37 @@ npm install
 npm run dev
 ```
 
+Car pages stay at `/`, `/makes/[make]`, and `/vehicle/[year]/[make]/[model]`. RV pages are `/rv`, `/rv/make/[make]`, and `/rv/vehicle/[year]/[make]/[model]`. Powersports pages are `/powersports`, `/powersports/make/[make]`, and `/powersports/vehicle/[year]/[make]/[model]`.
+
 ## Partner links
 
-Vehicle pages show a "Parts and coverage options" card with up to four partner links, in this order:
+Vehicle pages show a "Parts and coverage options" card with partner links. An empty slot stays hidden.
+
+Car pages, in this order:
 
 1. Extended-warranty quote: `AFFILIATE_WARRANTY_QUOTE_URL` or `warrantyQuoteUrl` (full https link)
 2. Advance Auto Parts: `AFFILIATE_ADVANCE_AUTO_URL` or `advanceAutoUrl` (full https link)
 3. Amazon OBD2 scanner search: `AFFILIATE_AMAZON_TAG` or `amazonTag` (your Associates tracking tag)
 4. AutoZone: `AFFILIATE_AUTOZONE_URL` or `autozoneUrl` (full https link)
 
+RV pages:
+
+1. RV warranty quote: `AFFILIATE_RV_WARRANTY_URL` or `rvWarrantyUrl`
+2. RV parts: `AFFILIATE_RV_PARTS_URL` or `rvPartsUrl`
+3. Amazon RV parts search, when `AFFILIATE_AMAZON_TAG` is set
+
+Powersports pages:
+
+1. Powersports parts: `AFFILIATE_POWERSPORTS_PARTS_URL` or `powersportsPartsUrl`
+2. Amazon motorcycle and ATV parts search, when `AFFILIATE_AMAZON_TAG` is set
+
 Set the values in `config/affiliates.json` or as environment variables. An environment variable overrides the matching JSON value. `obd2SearchQuery` in the JSON file sets the Amazon search term and defaults to "OBD2 scanner".
 
-Links must start with `https://`. Any slot left empty is hidden, and when all four are empty the card and its affiliate disclosure are left off the page.
+Links must start with `https://`. Any slot left empty is hidden, and when every slot is empty the card and its affiliate disclosure are left off the page.
 
 ## Disclaimer
 
-This is an independent compilation of public NHTSA filings. It is not affiliated with NHTSA or any automaker. Confirm VIN eligibility with an authorized dealer.
+This is an independent compilation of public NHTSA filings. It is not affiliated with NHTSA or any manufacturer. Confirm VIN eligibility with an authorized dealer.
 
 ## Ads
 

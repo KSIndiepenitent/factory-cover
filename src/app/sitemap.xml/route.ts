@@ -1,5 +1,11 @@
 import { getMeta, getVehicles, latestProgramDate, makesDirectory } from "@/lib/data";
 import { pageUrl, resolveSiteUrl } from "@/lib/site";
+import {
+  getVerticalMeta,
+  getVerticalVehicles,
+  latestVerticalDate,
+  verticalMakes,
+} from "@/lib/vertical";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +30,21 @@ export async function GET() {
     if (added > current) makeLastMod.set(vehicle.makeSlug, added);
   }
 
+  const rvMeta = getVerticalMeta("rv");
+  const psMeta = getVerticalMeta("powersports");
+  const rvFallback = rvMeta.generatedAt.slice(0, 10);
+  const psFallback = psMeta.generatedAt.slice(0, 10);
+  const rvVehicles = getVerticalVehicles("rv");
+  const psVehicles = getVerticalVehicles("powersports");
+  const rvMakes = verticalMakes("rv");
+  const psMakes = verticalMakes("powersports");
+
   const entries: { path: string; lastmod: string }[] = [
     { path: "/", lastmod: fallback },
     { path: "/makes", lastmod: fallback },
     { path: "/recent", lastmod: fallback },
+    { path: "/rv", lastmod: rvFallback },
+    { path: "/powersports", lastmod: psFallback },
     ...makes.map((make) => ({
       path: `/makes/${make.makeSlug}`,
       lastmod: makeLastMod.get(make.makeSlug) || fallback,
@@ -35,6 +52,22 @@ export async function GET() {
     ...vehicles.map((vehicle) => ({
       path: `/vehicle/${vehicle.year}/${vehicle.makeSlug}/${vehicle.modelSlug}`,
       lastmod: latestProgramDate(vehicle.programIds, fallback),
+    })),
+    ...rvMakes.map((make) => ({
+      path: `/rv/make/${make.makeSlug}`,
+      lastmod: rvFallback,
+    })),
+    ...rvVehicles.map((vehicle) => ({
+      path: `/rv/vehicle/${vehicle.year}/${vehicle.makeSlug}/${vehicle.modelSlug}`,
+      lastmod: latestVerticalDate("rv", vehicle, rvFallback),
+    })),
+    ...psMakes.map((make) => ({
+      path: `/powersports/make/${make.makeSlug}`,
+      lastmod: psFallback,
+    })),
+    ...psVehicles.map((vehicle) => ({
+      path: `/powersports/vehicle/${vehicle.year}/${vehicle.makeSlug}/${vehicle.modelSlug}`,
+      lastmod: latestVerticalDate("powersports", vehicle, psFallback),
     })),
   ];
 
