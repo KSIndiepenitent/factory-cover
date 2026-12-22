@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HubJsonLd } from "@/components/HubJsonLd";
 import { VerticalPicker } from "@/components/VerticalPicker";
 import { formatLongDate } from "@/lib/data";
 import type { VerticalId } from "@/lib/types";
@@ -26,8 +27,26 @@ export function VerticalHub({
   const base = verticalBase(vertical);
   const updated = formatLongDate(meta.generatedAt.slice(0, 10));
 
+  const hubName =
+    vertical === "rv"
+      ? "RV Recalls and Service Bulletins Lookup | Factory Cover"
+      : "Powersports Recalls and Service Bulletins Lookup | Factory Cover";
+  const hubDescription =
+    vertical === "rv"
+      ? "Look up Forest River, Keystone, Jayco, Winnebago, Thor, Newmar, and other RV manufacturer service bulletins and NHTSA safety recalls by year, make, and model."
+      : "Look up Harley-Davidson, Indian, Can-Am, Polaris, Yamaha, Honda, and other powersports service bulletins and recalls by year, make, and model.";
+
   return (
     <>
+      <HubJsonLd
+        path={base}
+        name={hubName}
+        description={hubDescription}
+        crumbs={[
+          { name: "Lookup", path: "/" },
+          { name: vertical === "rv" ? "RVs" : "Powersports", path: base },
+        ]}
+      />
       <section className="hero">
         <div className="wrap">
           <p className="kicker">{kicker}</p>
