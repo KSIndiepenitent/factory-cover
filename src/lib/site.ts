@@ -1,10 +1,11 @@
 import { headers } from "next/headers";
 
 const HOST_RE = /^[A-Za-z0-9.-]+(?::\d+)?$/;
+const DEFAULT_SITE_URL = "https://factory-cover.vercel.app";
 
 export function configuredSiteUrl(): string {
-  const raw = (process.env.NEXT_PUBLIC_SITE_URL || "").trim().replace(/\/+$/, "");
-  if (!raw) return "";
+  const raw = (process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL).trim().replace(/\/+$/, "");
+  if (!raw) return DEFAULT_SITE_URL;
   try {
     const url = new URL(raw);
     if (url.protocol !== "http:" && url.protocol !== "https:") return "";

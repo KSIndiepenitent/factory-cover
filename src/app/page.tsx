@@ -8,7 +8,7 @@ export async function generateMetadata() {
   return pageMetadata(
     "/",
     "Factory Cover: Is the factory paying for this repair?",
-    "Look up manufacturer warranty extensions, special-coverage programs, and customer-satisfaction campaigns filed with NHTSA, with links to the official factory PDFs.",
+    "Look up manufacturer warranty extensions, special-coverage programs, and customer-satisfaction campaigns filed with NHTSA, with links to the official factory PDFs. RV and powersports recall lookups are also available.",
   );
 }
 
@@ -35,6 +35,30 @@ export default function HomePage() {
             <span><strong>{meta.coveredVehicleCount.toLocaleString()}</strong> year/make/model pages with a match</span>
             <span><strong>{meta.makeCount}</strong> makes</span>
             <span>Updated {updated}</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
+          <h2>Look up cars, RVs, or powersports</h2>
+          <p className="sub">Each hub uses the same Factory Cover layout and the current NHTSA extract.</p>
+          <div className="cards cards-3">
+            <Link href="/" className="card">
+              <span className="tag">Cars</span>
+              <strong>Warranty extensions and special coverage</strong>
+              <span>See factory programs that may pay for a car or truck repair.</span>
+            </Link>
+            <Link href="/rv" className="card">
+              <span className="tag">RVs</span>
+              <strong>RV recalls and service bulletins</strong>
+              <span>Forest River, Jayco, Winnebago, Thor, Newmar, and other RV makers.</span>
+            </Link>
+            <Link href="/powersports" className="card">
+              <span className="tag">Powersports</span>
+              <strong>Motorcycle, ATV, and UTV recalls</strong>
+              <span>Harley-Davidson, Indian, Can-Am, Polaris, Honda powersports, and more.</span>
+            </Link>
           </div>
         </div>
       </section>

@@ -1,0 +1,97 @@
+import Link from "next/link";
+import { VerticalPicker } from "@/components/VerticalPicker";
+import { formatLongDate } from "@/lib/data";
+import type { VerticalId } from "@/lib/types";
+import {
+  getVerticalMeta,
+  recentVerticalBulletins,
+  verticalBase,
+  verticalMakes,
+} from "@/lib/vertical";
+
+export function VerticalHub({
+  vertical,
+  kicker,
+  title,
+  lede,
+}: {
+  vertical: VerticalId;
+  kicker: string;
+  title: string;
+  lede: string;
+}) {
+  const meta = getVerticalMeta(vertical);
+  const makes = verticalMakes(vertical);
+  const recent = recentVerticalBulletins(vertical, 6);
+  const base = verticalBase(vertical);
+  const updated = formatLongDate(meta.generatedAt.slice(0, 10));
+
+  return (
+    <>
+      <section className="hero">
+        <div className="wrap">
+          <p className="kicker">{kicker}</p>
+          <h1>{title}</h1>
+          <p className="lede">{lede}</p>
+          <VerticalPicker vertical={vertical} />
+          <div className="stats">
+            <span><strong>{meta.bulletinCount.toLocaleString()}</strong> service bulletins</span>
+            <span><strong>{meta.recallCount.toLocaleString()}</strong> NHTSA recalls</span>
+            {meta.cpscCount ? <span><strong>{meta.cpscCount.toLocaleString()}</strong> CPSC recalls</span> : null}
+            <span><strong>{meta.vehicleCount.toLocaleString()}</strong> year/make/model pages</span>
+            <span><strong>{meta.makeCount}</strong> makes</span>
+            <span>Updated {updated}</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
+          <h2>Browse by make</h2>
+          <p className="sub">Open a make to see models and the years that have a bulletin or recall on file.</p>
+          <div className="make-grid">
+            {makes.map((make) => (
+              <Link key={make.makeSlug} href={`${base}/make/${make.makeSlug}`}>
+                <strong>{make.make}</strong>
+                <small>{make.models} models · {make.pages} pages</small>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
+          <h2>Recently added service bulletins</h2>
+          <p className="sub">Newest manufacturer communications in the current NHTSA extract.</p>
+          <div className="list">
+            {recent.map((item) => (
+              <article key={item.id} className="bulletin">
+                <header>
+                  <strong>{item.title}</strong>
+                  <span className="pill">{item.type || "Service bulletin"}</span>
+                </header>
+                <p className="meta-line">
+                  Added {formatLongDate(item.dateAdded)} · NHTSA ID {item.id}
+                  {item.vehicleCount ? ` · ${item.vehicleCount} year/make/model matches` : ""}
+                </p>
+                <div className="actions">
+                  {item.sampleVehicle ? (
+                    <Link href={`${base}/vehicle/${item.sampleVehicle.year}/${item.sampleVehicle.makeSlug}/${item.sampleVehicle.modelSlug}`}>
+                      Open {item.sampleVehicle.year} {item.sampleVehicle.make} {item.sampleVehicle.model}
+                    </Link>
+                  ) : null}
+                  {item.pdfUrl ? (
+                    <a className="btn" href={item.pdfUrl} target="_blank" rel="noreferrer">
+                      Open Official Factory PDF
+                    </a>
+                  ) : null}
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

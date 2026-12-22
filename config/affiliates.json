@@ -3,5 +3,8 @@
   "advanceAutoUrl": "",
   "amazonTag": "",
   "autozoneUrl": "",
-  "obd2SearchQuery": "OBD2 scanner"
+  "obd2SearchQuery": "OBD2 scanner",
+  "rvPartsUrl": "",
+  "rvWarrantyUrl": "",
+  "powersportsPartsUrl": ""
 }
