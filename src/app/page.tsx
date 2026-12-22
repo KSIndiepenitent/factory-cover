@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HubJsonLd } from "@/components/HubJsonLd";
 import { VehiclePicker } from "@/components/VehiclePicker";
 import { getFeatured, getMeta, getRecent } from "@/lib/data";
 import { categoryLabel, formatLongDate } from "@/lib/data";
@@ -20,6 +21,13 @@ export default function HomePage() {
 
   return (
     <>
+      <HubJsonLd
+        path="/"
+        name="Factory Cover: Is the factory paying for this repair?"
+        description="Look up manufacturer warranty extensions, special-coverage programs, and customer-satisfaction campaigns filed with NHTSA, with links to the official factory PDFs. RV and powersports recall lookups are also available."
+        crumbs={[{ name: "Lookup", path: "/" }]}
+        includeWebSite
+      />
       <section className="hero">
         <div className="wrap">
           <p className="kicker">Public NHTSA filings</p>
