@@ -19,8 +19,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <meta
           name="impact-site-verification"
-          content="f3f906b4-6e5c-4945-9d40-74fae0e5277d"
-          {...({ value: "f3f906b4-6e5c-4945-9d40-74fae0e5277d" } as Record<string, string>)}
+          content="2c3e46ca-84ee-4f48-87b2-64d0711f46dd"
+          {...({ value: "2c3e46ca-84ee-4f48-87b2-64d0711f46dd" } as Record<string, string>)}
         />
         {adsenseClient() ? (
           <script
