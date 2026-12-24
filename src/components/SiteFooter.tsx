@@ -1,7 +1,15 @@
+import Link from "next/link";
+
 export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="wrap">
+        <nav className="footer-nav" aria-label="Site">
+          <Link href="/about">About</Link>
+          <Link href="/contact">Contact</Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+        </nav>
         <p>
           Factory Cover is an independent informational lookup. It compiles public manufacturer
           communications and safety recalls that makers filed with the U.S. National Highway Traffic
