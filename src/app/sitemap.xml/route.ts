@@ -43,6 +43,10 @@ export async function GET() {
     { path: "/", lastmod: fallback },
     { path: "/makes", lastmod: fallback },
     { path: "/recent", lastmod: fallback },
+    { path: "/about", lastmod: fallback },
+    { path: "/contact", lastmod: fallback },
+    { path: "/privacy", lastmod: fallback },
+    { path: "/terms", lastmod: fallback },
     { path: "/rv", lastmod: rvFallback },
     { path: "/powersports", lastmod: psFallback },
     ...makes.map((make) => ({
