@@ -47,7 +47,8 @@ RV pages:
 Powersports pages:
 
 1. Powersports parts: `AFFILIATE_POWERSPORTS_PARTS_URL` or `powersportsPartsUrl`
-2. Amazon motorcycle and ATV parts search, when `AFFILIATE_AMAZON_TAG` is set
+2. New mini bikes and dirt bikes: `AFFILIATE_POWERSPORTS_BIKES_URL` or `powersportsBikesUrl`
+3. Amazon motorcycle and ATV parts search, when `AFFILIATE_AMAZON_TAG` is set
 
 Set the values in `config/affiliates.json` or as environment variables. An environment variable overrides the matching JSON value. `obd2SearchQuery` in the JSON file sets the Amazon search term and defaults to "OBD2 scanner".
 
