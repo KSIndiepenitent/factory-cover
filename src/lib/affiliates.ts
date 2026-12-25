@@ -9,10 +9,11 @@ type AffiliateFile = {
   rvPartsUrl?: string;
   rvWarrantyUrl?: string;
   powersportsPartsUrl?: string;
+  powersportsBikesUrl?: string;
 };
 
 export type PartnerSlot = {
-  id: "endurance" | "advance" | "amazon" | "autozone" | "rv-parts" | "rv-warranty" | "powersports-parts" | "amazon-rv" | "amazon-powersports";
+  id: "endurance" | "advance" | "amazon" | "autozone" | "rv-parts" | "rv-warranty" | "powersports-parts" | "powersports-bikes" | "amazon-rv" | "amazon-powersports";
   href: string;
   label: string;
   className: string;
@@ -39,6 +40,7 @@ export function getAffiliates() {
   const rvPartsUrl = pick(process.env.AFFILIATE_RV_PARTS_URL, file.rvPartsUrl);
   const rvWarrantyUrl = pick(process.env.AFFILIATE_RV_WARRANTY_URL, file.rvWarrantyUrl);
   const powersportsPartsUrl = pick(process.env.AFFILIATE_POWERSPORTS_PARTS_URL, file.powersportsPartsUrl);
+  const powersportsBikesUrl = pick(process.env.AFFILIATE_POWERSPORTS_BIKES_URL, file.powersportsBikesUrl);
   const query = clean(file.obd2SearchQuery) || "OBD2 scanner";
   const amazonSearch = `https://www.amazon.com/s?k=${encodeURIComponent(query)}`;
   const amazonRvSearch = "https://www.amazon.com/s?k=RV+parts";
@@ -51,6 +53,7 @@ export function getAffiliates() {
     rvPartsUrl: httpsOnly(rvPartsUrl),
     rvWarrantyUrl: httpsOnly(rvWarrantyUrl),
     powersportsPartsUrl: httpsOnly(powersportsPartsUrl),
+    powersportsBikesUrl: httpsOnly(powersportsBikesUrl),
     amazonRvUrl: amazonTag ? `${amazonRvSearch}&tag=${encodeURIComponent(amazonTag)}` : "",
     amazonPowersportsUrl: amazonTag ? `${amazonPowersportsSearch}&tag=${encodeURIComponent(amazonTag)}` : "",
     obd2Query: query,
@@ -94,6 +97,14 @@ export function getVerticalPartnerSlots(vertical: "rv" | "powersports"): Partner
         id: "powersports-parts",
         href: aff.powersportsPartsUrl,
         label: "Shop powersports parts",
+        className: "btn",
+      });
+    }
+    if (aff.powersportsBikesUrl) {
+      slots.push({
+        id: "powersports-bikes",
+        href: aff.powersportsBikesUrl,
+        label: "Browse new mini bikes and dirt bikes",
         className: "btn",
       });
     }
