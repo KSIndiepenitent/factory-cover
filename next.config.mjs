@@ -9,6 +9,22 @@ const nextConfig = {
   outputFileTracingIncludes: {
     "/*": ["./data/generated/**/*", "./config/**/*"],
   },
+  async headers() {
+    const cache = [
+      {
+        key: "Cache-Control",
+        value: "public, s-maxage=86400, stale-while-revalidate=604800",
+      },
+    ];
+    return [
+      { source: "/vehicle/:path*", headers: cache },
+      { source: "/makes/:path*", headers: cache },
+      { source: "/rv/vehicle/:path*", headers: cache },
+      { source: "/rv/make/:path*", headers: cache },
+      { source: "/powersports/vehicle/:path*", headers: cache },
+      { source: "/powersports/make/:path*", headers: cache },
+    ];
+  },
   async redirects() {
     return [
       {

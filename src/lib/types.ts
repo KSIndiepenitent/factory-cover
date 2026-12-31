@@ -39,6 +39,10 @@ export type VehicleRecord = {
   apiModel: string;
   programCount: number;
   programIds: string[];
+  recallCount?: number;
+  recallIds?: string[];
+  complaintCount?: number;
+  complaintComponents?: string[];
 };
 
 export type Meta = {
@@ -49,6 +53,8 @@ export type Meta = {
   coveredVehicleCount: number;
   makeCount: number;
   pdfResolved: number;
+  recallCount?: number;
+  complaintCount?: number;
   modelYears: [number, number];
 };
 
@@ -149,6 +155,8 @@ export type VerticalRecall = {
   url: string;
   vehicleCount: number;
 };
+
+export type CarRecall = VerticalRecall;
 
 export type VerticalCpsc = {
   id: string;

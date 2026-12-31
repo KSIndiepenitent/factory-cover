@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { makesDirectory } from "@/lib/data";
+import { carMakeDirectory } from "@/lib/links";
 import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata() {
@@ -11,7 +11,7 @@ export async function generateMetadata() {
 }
 
 export default function MakesPage() {
-  const makes = makesDirectory();
+  const makes = carMakeDirectory();
   return (
     <section className="section">
       <div className="wrap">
@@ -22,7 +22,7 @@ export default function MakesPage() {
           {makes.map((m) => (
             <Link key={m.makeSlug} href={`/makes/${m.makeSlug}`}>
               <strong>{m.make}</strong>
-              <small>{m.models} models · {m.programs} program links</small>
+              <small>{m.indexedPages} summarized model years</small>
             </Link>
           ))}
         </div>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getPrograms } from "@/lib/data";
 import { categoryLabel, formatLongDate } from "@/lib/data";
+import { carIsLinked } from "@/lib/links";
 import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata() {
@@ -45,7 +46,7 @@ export default async function SearchPage({
         )}
         <div className="list" style={{ marginTop: 16 }}>
           {programs.map((program) => {
-            const v = program.vehicles[0];
+            const v = program.vehicles.find((vehicle) => carIsLinked(vehicle.year, vehicle.makeSlug, vehicle.modelSlug));
             return (
               <article key={program.id} className="bulletin">
                 <header>
@@ -57,7 +58,7 @@ export default async function SearchPage({
                 </p>
                 {v ? (
                   <Link href={`/vehicle/${v.year}/${v.makeSlug}/${v.modelSlug}`}>
-                    Open {v.year} {v.make} {v.model}
+                    {v.year} {v.make} {v.model} warranty and recall filings
                   </Link>
                 ) : null}
               </article>

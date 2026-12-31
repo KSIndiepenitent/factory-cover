@@ -2,12 +2,14 @@ import Link from "next/link";
 import { HubJsonLd } from "@/components/HubJsonLd";
 import { VerticalPicker } from "@/components/VerticalPicker";
 import { formatLongDate } from "@/lib/data";
+import { guidesForVertical } from "@/lib/guides";
+import { LinkedVehicleList } from "@/components/LinkedVehicleList";
+import { strongestVertical, strongestVerticalMakes, verticalIsLinked } from "@/lib/links";
 import type { VerticalId } from "@/lib/types";
 import {
   getVerticalMeta,
   recentVerticalBulletins,
   verticalBase,
-  verticalMakes,
 } from "@/lib/vertical";
 
 export function VerticalHub({
@@ -22,10 +24,12 @@ export function VerticalHub({
   lede: string;
 }) {
   const meta = getVerticalMeta(vertical);
-  const makes = verticalMakes(vertical);
+  const makes = strongestVerticalMakes(vertical, 40);
+  const strongPages = strongestVertical(vertical, 24);
   const recent = recentVerticalBulletins(vertical, 6);
   const base = verticalBase(vertical);
   const updated = formatLongDate(meta.generatedAt.slice(0, 10));
+  const guides = guidesForVertical(vertical);
 
   const hubName =
     vertical === "rv"
@@ -66,13 +70,38 @@ export function VerticalHub({
 
       <section className="section">
         <div className="wrap">
+          <h2>Owner guides</h2>
+          <p className="sub">
+            Confirm the VIN after you find a listing. Extract refreshed {updated}.{" "}
+            <Link href="/methodology">Methodology and data sources</Link>.
+          </p>
+          <div className="cards cards-3">
+            {guides.map((guide) => (
+              <Link key={guide.href} href={guide.href} className="card">
+                <span className="tag">Guide</span>
+                <strong>{guide.title}</strong>
+                <span>{guide.blurb}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <LinkedVehicleList
+        heading={vertical === "rv" ? "RV pages with the most filings" : "Powersports pages with the most filings"}
+        intro="These year, make, and model pages have the largest set of bulletins and recalls in the current extract."
+        items={strongPages}
+      />
+
+      <section className="section">
+        <div className="wrap">
           <h2>Browse by make</h2>
-          <p className="sub">Open a make to see models and the years that have a bulletin or recall on file.</p>
+          <p className="sub">Open a make to see models and the years that have enough bulletins or recalls to summarize.</p>
           <div className="make-grid">
             {makes.map((make) => (
               <Link key={make.makeSlug} href={`${base}/make/${make.makeSlug}`}>
-                <strong>{make.make}</strong>
-                <small>{make.models} models · {make.pages} pages</small>
+                <strong>{make.make} recalls and bulletins</strong>
+                <small>{make.pages} summarized model years</small>
               </Link>
             ))}
           </div>
@@ -95,9 +124,9 @@ export function VerticalHub({
                   {item.vehicleCount ? ` · ${item.vehicleCount} year/make/model matches` : ""}
                 </p>
                 <div className="actions">
-                  {item.sampleVehicle ? (
+                  {item.sampleVehicle && verticalIsLinked(vertical, item.sampleVehicle.year, item.sampleVehicle.makeSlug, item.sampleVehicle.modelSlug) ? (
                     <Link href={`${base}/vehicle/${item.sampleVehicle.year}/${item.sampleVehicle.makeSlug}/${item.sampleVehicle.modelSlug}`}>
-                      Open {item.sampleVehicle.year} {item.sampleVehicle.make} {item.sampleVehicle.model}
+                      {item.sampleVehicle.year} {item.sampleVehicle.make} {item.sampleVehicle.model} recalls and bulletins
                     </Link>
                   ) : null}
                   {item.pdfUrl ? (

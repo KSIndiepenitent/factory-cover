@@ -1,6 +1,6 @@
 import { readFileSync } from "fs";
 import path from "path";
-import type { Featured, Meta, Program, RecentItem, VehicleRecord } from "./types";
+import type { CarRecall, Featured, Meta, Program, RecentItem, VehicleRecord } from "./types";
 
 const DATA = path.join(process.cwd(), "data", "generated");
 
@@ -12,6 +12,8 @@ let programsCache: Program[] | null = null;
 let vehiclesCache: VehicleRecord[] | null = null;
 let vehicleIndex: Map<string, VehicleRecord> | null = null;
 let programIndex: Map<string, Program> | null = null;
+let carRecallsCache: CarRecall[] | null = null;
+let carRecallIndex: Map<string, CarRecall> | null = null;
 
 export function getMeta(): Meta {
   return readJson<Meta>("meta.json");
@@ -51,6 +53,53 @@ export function getProgram(id: string): Program | undefined {
     programIndex = new Map(getPrograms().map((p) => [p.id, p]));
   }
   return programIndex.get(id);
+}
+
+export function getCarRecalls(): CarRecall[] {
+  if (!carRecallsCache) carRecallsCache = readJson<CarRecall[]>("car-recalls.json");
+  return carRecallsCache;
+}
+
+export function getCarRecall(id: string): CarRecall | undefined {
+  if (!carRecallIndex) {
+    carRecallIndex = new Map(getCarRecalls().map((item) => [item.id, item]));
+  }
+  return carRecallIndex.get(id);
+}
+
+export function recallsForVehicle(vehicle: VehicleRecord): CarRecall[] {
+  return (vehicle.recallIds || [])
+    .map((id) => getCarRecall(id))
+    .filter((item): item is CarRecall => Boolean(item))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export type ProgramGroup = {
+  key: string;
+  primary: Program;
+  copies: Program[];
+};
+
+export function programGroupKey(program: Program): string {
+  return (program.tsb || program.id).trim() || program.id;
+}
+
+export function groupPrograms(programs: Program[]): ProgramGroup[] {
+  const groups = new Map<string, Program[]>();
+  for (const program of programs) {
+    const key = programGroupKey(program);
+    const list = groups.get(key) ?? [];
+    list.push(program);
+    groups.set(key, list);
+  }
+  return [...groups.entries()].map(([key, copies]) => {
+    const ordered = [...copies].sort((a, b) => b.dateAdded.localeCompare(a.dateAdded));
+    return { key, primary: ordered[0], copies: ordered };
+  });
+}
+
+export function uniqueProgramCount(vehicle: VehicleRecord): number {
+  return groupPrograms(programsForVehicle(vehicle)).length;
 }
 
 export function programsForVehicle(vehicle: VehicleRecord): Program[] {
@@ -123,6 +172,14 @@ export function latestProgramDate(programIds: string[], fallback: string): strin
   for (const id of programIds) {
     const added = getProgram(id)?.dateAdded || "";
     if (added > latest) latest = added;
+  }
+  return latest || fallback;
+}
+
+export function latestCarDate(vehicle: VehicleRecord, fallback: string): string {
+  let latest = latestProgramDate(vehicle.programIds, "");
+  for (const recall of recallsForVehicle(vehicle)) {
+    if (recall.date > latest) latest = recall.date;
   }
   return latest || fallback;
 }

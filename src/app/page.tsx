@@ -3,7 +3,10 @@ import { HubJsonLd } from "@/components/HubJsonLd";
 import { VehiclePicker } from "@/components/VehiclePicker";
 import { getFeatured, getMeta, getRecent } from "@/lib/data";
 import { categoryLabel, formatLongDate } from "@/lib/data";
+import { GUIDES } from "@/lib/guides";
+import { carIsLinked, strongestCarMakes, strongestCars } from "@/lib/links";
 import { pageMetadata } from "@/lib/seo";
+import { LinkedVehicleList } from "@/components/LinkedVehicleList";
 
 export async function generateMetadata() {
   return pageMetadata(
@@ -15,8 +18,10 @@ export async function generateMetadata() {
 
 export default function HomePage() {
   const meta = getMeta();
-  const featured = getFeatured();
+  const featured = getFeatured().filter((item) => carIsLinked(item.year, item.makeSlug, item.modelSlug));
   const recent = getRecent().slice(0, 6);
+  const strongCars = strongestCars(24);
+  const strongMakes = strongestCarMakes(12);
   const updated = formatLongDate(meta.generatedAt.slice(0, 10));
 
   return (
@@ -40,6 +45,7 @@ export default function HomePage() {
           <VehiclePicker />
           <div className="stats">
             <span><strong>{meta.programCount.toLocaleString()}</strong> programs</span>
+            {meta.recallCount ? <span><strong>{meta.recallCount.toLocaleString()}</strong> matched safety recalls</span> : null}
             <span><strong>{meta.coveredVehicleCount.toLocaleString()}</strong> year/make/model pages with a match</span>
             <span><strong>{meta.makeCount}</strong> makes</span>
             <span>Updated {updated}</span>
@@ -73,6 +79,46 @@ export default function HomePage() {
 
       <section className="section">
         <div className="wrap">
+          <h2>Owner guides</h2>
+          <p className="sub">
+            These notes cover VIN checks, bulletins, and what to do when a shop will not complete a recall.{" "}
+            <Link href="/methodology">How the data is built</Link>.
+          </p>
+          <div className="cards">
+            {GUIDES.slice(0, 4).map((guide) => (
+              <Link key={guide.href} href={guide.href} className="card">
+                <span className="tag">Guide</span>
+                <strong>{guide.title}</strong>
+                <span>{guide.blurb}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <LinkedVehicleList
+        heading="Car pages with the most filings"
+        intro="These year, make, and model pages have the largest set of factory programs and matched safety recalls in the current extract."
+        items={strongCars}
+      />
+
+      <section className="section">
+        <div className="wrap">
+          <h2>Makes with the most summarized pages</h2>
+          <p className="sub">Open a make to jump to models and the years that have enough filings to summarize.</p>
+          <div className="make-grid">
+            {strongMakes.map((make) => (
+              <Link key={make.makeSlug} href={`/makes/${make.makeSlug}`}>
+                <strong>{make.make} warranty and recall pages</strong>
+                <small>{make.pages} summarized model years</small>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
           <h2>Programs owners ask about</h2>
           <p className="sub">These cards open a real vehicle page from the current NHTSA extract.</p>
           <div className="cards">
@@ -93,7 +139,7 @@ export default function HomePage() {
           <p className="sub">Newest matching communications in the NHTSA file. <Link href="/recent">See the full feed</Link>.</p>
           <div className="list">
             {recent.map((item) => {
-              const v = item.vehicles[0];
+              const v = item.vehicles.find((vehicle) => carIsLinked(vehicle.year, vehicle.makeSlug, vehicle.modelSlug));
               const href = v ? `/vehicle/${v.year}/${v.makeSlug}/${v.modelSlug}` : "/recent";
               return (
                 <article key={item.id} className="bulletin">
@@ -106,7 +152,7 @@ export default function HomePage() {
                     {v ? ` · ${v.year} ${v.make} ${v.model}` : ""}
                     {item.vehicleCount > 1 ? ` and ${item.vehicleCount - 1} more` : ""}
                   </p>
-                  <Link href={href}>Open vehicle page</Link>
+                  <Link href={href}>{v ? `${v.year} ${v.make} ${v.model} warranty and recall filings` : "See recently added filings"}</Link>
                 </article>
               );
             })}

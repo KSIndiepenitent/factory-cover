@@ -8,7 +8,7 @@ Public lookup for manufacturer warranty extensions, special-coverage programs, a
 python3 scripts/update_nhtsa.py --verify-pdfs
 ```
 
-The script downloads NHTSA’s public manufacturer-communication zips (`TSBS_RECEIVED_1995-1999.zip` through `TSBS_RECEIVED_2025-2026.zip`) and the recalls flat file (`FLAT_RCL_POST_2010.zip`). It keeps mainstream passenger cars and trucks for model years 2000–2027, then builds the RV and powersports lookups from the same files.
+The script downloads NHTSA’s public manufacturer-communication zips (`TSBS_RECEIVED_1995-1999.zip` through `TSBS_RECEIVED_2025-2026.zip`) and the recalls flat file (`FLAT_RCL_POST_2010.zip`). It keeps mainstream passenger cars and trucks for model years 2000 to 2027, attaches matching NHTSA safety recalls to those car pages, then builds the RV and powersports lookups from the same files.
 
 A car record is kept when NHTSA types it `Warranty Program/Extension`, or when the summary mentions `warranty extension`, `extended warranty coverage`, `special coverage`, `warranty enhancement`, or `customer satisfaction`.
 
@@ -25,7 +25,9 @@ npm install
 npm run dev
 ```
 
-Car pages stay at `/`, `/makes/[make]`, and `/vehicle/[year]/[make]/[model]`. RV pages are `/rv`, `/rv/make/[make]`, and `/rv/vehicle/[year]/[make]/[model]`. Powersports pages are `/powersports`, `/powersports/make/[make]`, and `/powersports/vehicle/[year]/[make]/[model]`.
+Car pages stay at `/`, `/makes/[make]`, and `/vehicle/[year]/[make]/[model]`. RV pages are `/rv`, `/rv/make/[make]`, and `/rv/vehicle/[year]/[make]/[model]`. Powersports pages are `/powersports`, `/powersports/make/[make]`, and `/powersports/vehicle/[year]/[make]/[model]`. Owner guides are under `/guides`, and the data notes are at `/methodology`.
+
+The sitemap index is `/sitemap-index.xml`, with child sitemaps for hubs and guides, cars, RVs, and powersports. `/sitemap.xml` still lists every indexable URL so existing sitemap readers keep working. New recalls are listed at `/recalls.xml`.
 
 ## Partner links
 
