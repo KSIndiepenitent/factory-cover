@@ -26,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           content="2c3e46ca-84ee-4f48-87b2-64d0711f46dd"
           {...({ value: "2c3e46ca-84ee-4f48-87b2-64d0711f46dd" } as Record<string, string>)}
         />
+        <meta name="p:domain_verify" content="cb3f31962019d1fdcec2cff9cb3194b3" />
         {bingVerification ? <meta name="msvalidate.01" content={bingVerification} /> : null}
         {yandexVerification ? <meta name="yandex-verification" content={yandexVerification} /> : null}
         {adsenseClient() ? (
