@@ -3,6 +3,7 @@ import "./globals.css";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { adsenseClient } from "@/lib/ads";
+import { verificationContent } from "@/lib/verification";
 
 export const metadata: Metadata = {
   title: {
@@ -14,6 +15,9 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const bingVerification = verificationContent(process.env.BING_SITE_VERIFICATION);
+  const yandexVerification = verificationContent(process.env.YANDEX_VERIFICATION);
+
   return (
     <html lang="en">
       <head>
@@ -22,6 +26,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           content="2c3e46ca-84ee-4f48-87b2-64d0711f46dd"
           {...({ value: "2c3e46ca-84ee-4f48-87b2-64d0711f46dd" } as Record<string, string>)}
         />
+        {bingVerification ? <meta name="msvalidate.01" content={bingVerification} /> : null}
+        {yandexVerification ? <meta name="yandex-verification" content={yandexVerification} /> : null}
         {adsenseClient() ? (
           <script
             async
