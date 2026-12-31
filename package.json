@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1 --port 3000",
     "indexnow": "node scripts/indexnow.mjs",
-    "update-data": "python3 scripts/update_nhtsa.py --verify-pdfs"
+    "update-data": "python3 scripts/update_nhtsa.py --verify-pdfs",
+    "social:preview": "tsx scripts/social-preview.ts",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "next": "^15.5.31",
@@ -19,6 +21,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.18",
     "typescript": "^5.8.3"
   }
 }

@@ -6,11 +6,12 @@ export async function pageMetadata(
   path: string,
   title: string,
   description: string,
-  options?: { index?: boolean },
+  options?: { index?: boolean; image?: string },
 ): Promise<Metadata> {
   const site = await resolveSiteUrl();
   const url = pageUrl(site, path);
   const index = options?.index !== false;
+  const image = options?.image ? pageUrl(site, options.image) : undefined;
   return {
     title: { absolute: title },
     description,
@@ -22,7 +23,16 @@ export async function pageMetadata(
       url: site ? url : undefined,
       type: "website",
       siteName: "Factory Cover",
+      images: image ? [{ url: image, width: 1200, height: 630, alt: title }] : undefined,
     },
+    twitter: image
+      ? {
+          card: "summary_large_image",
+          title,
+          description,
+          images: [image],
+        }
+      : undefined,
   };
 }
 

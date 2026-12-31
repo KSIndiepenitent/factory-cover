@@ -1,7 +1,6 @@
-import { getCarRecalls } from "@/lib/data";
+import { vehicleDisplayName, allLinkedRecalls } from "@/lib/recall-pages";
 import { pageUrl, resolveSiteUrl } from "@/lib/site";
 import { escapeXml } from "@/lib/xml";
-import { getVerticalRecalls } from "@/lib/vertical";
 
 export const dynamic = "force-dynamic";
 
@@ -19,35 +18,24 @@ function rfc822(iso: string): string {
   return date.toUTCString();
 }
 
+function verticalLabel(vertical: string): string {
+  if (vertical === "rv") return "RV";
+  if (vertical === "powersports") return "Powersports";
+  return "Car";
+}
+
 export async function GET() {
   const site = await resolveSiteUrl();
   const items: FeedItem[] = [];
 
-  for (const recall of getCarRecalls()) {
+  for (const item of allLinkedRecalls()) {
+    const name = vehicleDisplayName(item.page);
     items.push({
-      title: `Car recall ${recall.id}: ${recall.component || "NHTSA safety recall"}`,
-      link: recall.url,
-      date: recall.date,
-      description: recall.defect || recall.component || recall.id,
-      guid: `car-${recall.id}`,
-    });
-  }
-  for (const recall of getVerticalRecalls("rv")) {
-    items.push({
-      title: `RV recall ${recall.id}: ${recall.component || "NHTSA safety recall"}`,
-      link: recall.url,
-      date: recall.date,
-      description: recall.defect || recall.component || recall.id,
-      guid: `rv-${recall.id}`,
-    });
-  }
-  for (const recall of getVerticalRecalls("powersports")) {
-    items.push({
-      title: `Powersports recall ${recall.id}: ${recall.component || "NHTSA safety recall"}`,
-      link: recall.url,
-      date: recall.date,
-      description: recall.defect || recall.component || recall.id,
-      guid: `powersports-${recall.id}`,
+      title: `${verticalLabel(item.vertical)} recall ${item.recall.id}: ${item.recall.component || "NHTSA safety recall"} (${name})`,
+      link: pageUrl(site, item.page.path),
+      date: item.recall.date,
+      description: item.recall.defect || item.recall.component || item.recall.id,
+      guid: `${item.vertical}-${item.recall.id}`,
     });
   }
 
@@ -58,7 +46,7 @@ export async function GET() {
       (item) => `<item>
 <title>${escapeXml(item.title)}</title>
 <link>${escapeXml(item.link)}</link>
-<guid>${escapeXml(item.guid)}</guid>
+<guid isPermaLink="false">${escapeXml(item.guid)}</guid>
 <pubDate>${rfc822(item.date)}</pubDate>
 <description>${escapeXml(item.description)}</description>
 </item>`,

@@ -27,7 +27,17 @@ npm run dev
 
 Car pages stay at `/`, `/makes/[make]`, and `/vehicle/[year]/[make]/[model]`. RV pages are `/rv`, `/rv/make/[make]`, and `/rv/vehicle/[year]/[make]/[model]`. Powersports pages are `/powersports`, `/powersports/make/[make]`, and `/powersports/vehicle/[year]/[make]/[model]`. Owner guides are under `/guides`, and the data notes are at `/methodology`.
 
-The sitemap index is `/sitemap-index.xml`, with child sitemaps for hubs and guides, cars, RVs, and powersports. `/sitemap.xml` still lists every indexable URL so existing sitemap readers keep working. New recalls are listed at `/recalls.xml`.
+The sitemap index is `/sitemap-index.xml`, with child sitemaps for hubs and guides, cars, RVs, and powersports. `/sitemap.xml` still lists every indexable URL so existing sitemap readers keep working. New recalls are listed at `/recalls.xml`. Each item links to an indexable Factory Cover vehicle page. A curated Pinterest feed is at `/pinterest.xml`. Vehicle preview images are generated under `/og/vehicle/...`, `/og/rv/...`, and `/og/powersports/...`.
+
+## Social posting
+
+Hands-off posting for Bluesky, Threads, Facebook, and Pinterest is documented in [`docs/social-posting.md`](docs/social-posting.md). Preview the next posts with:
+
+```bash
+npm run social:preview
+```
+
+Live posting stays off until Redis, `CRON_SECRET`, and the channel tokens are set, and until `SOCIAL_DRY_RUN` is turned off.
 
 ## Partner links
 

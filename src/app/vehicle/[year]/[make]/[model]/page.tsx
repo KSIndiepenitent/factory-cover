@@ -34,7 +34,10 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     `/vehicle/${vehicle.year}/${vehicle.makeSlug}/${vehicle.modelSlug}`,
     vehicleTitle(vehicle, programs.length),
     vehicleDescription(vehicle, programs, recalls.length),
-    { index: carIndexable(vehicle) },
+    {
+      index: carIndexable(vehicle),
+      image: `/og/vehicle/${vehicle.year}/${vehicle.makeSlug}/${vehicle.modelSlug}`,
+    },
   );
 }
 
