@@ -18,7 +18,10 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     `/powersports/vehicle/${vehicle.year}/${vehicle.makeSlug}/${vehicle.modelSlug}`,
     `${name} Recalls and Service Bulletins | Factory Cover`,
     `${bulletins.length} manufacturer bulletins and ${recalls.length + cpsc.length} safety recalls for the ${name}.`,
-    { index: verticalIndexable(vehicle) },
+    {
+      index: verticalIndexable(vehicle),
+      image: `/og/powersports/${vehicle.year}/${vehicle.makeSlug}/${vehicle.modelSlug}`,
+    },
   );
 }
 
