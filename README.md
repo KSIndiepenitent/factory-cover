@@ -61,3 +61,48 @@ This is an independent compilation of public NHTSA filings. It is not affiliated
 ## Ads
 
 Ads stay off until `NEXT_PUBLIC_ADSENSE_CLIENT` is set to your AdSense publisher ID. With a publisher ID set, `NEXT_PUBLIC_ADSENSE_SLOT_SIDEBAR` turns on one ad below the sidebar cards on vehicle pages, and `NEXT_PUBLIC_ADSENSE_SLOT_INCONTENT` turns on one ad at the bottom of vehicle and make pages. A slot with no ID stays hidden. When the publisher ID is set, `/ads.txt` serves the matching Google publisher line. These values are read at build time, so rebuild after changing them.
+
+## Search engine submission
+
+Google already has a Search Console HTML file at the site root. Bing, Yandex, Seznam, Naver, and Yep share IndexNow, so one submission can notify all of those engines.
+
+### Environment variables
+
+Set these in the Vercel project, then redeploy Production:
+
+- `INDEXNOW_KEY`: 8 to 128 characters using only letters, numbers, and dashes. Generate one with `openssl rand -hex 16`. The key is public by design because search engines read it from the site.
+- `INDEXNOW_SUBMIT_SECRET`: a long random string that protects `POST /api/indexnow`. Leave it unset to keep that route disabled.
+- `BING_SITE_VERIFICATION`: optional. The `content` value from the Bing Webmaster Tools `msvalidate.01` meta tag.
+- `YANDEX_VERIFICATION`: optional. The `content` value from the Yandex Webmaster `yandex-verification` meta tag.
+- `NEXT_PUBLIC_SITE_URL`: optional. Defaults to `https://getfactorycover.com`. IndexNow submissions use this host.
+
+Bing and Yandex tags render only when their values are set. They are read at build time, so rebuild after changing them.
+
+### Key file
+
+With `INDEXNOW_KEY` set, the site serves the key at `https://getfactorycover.com/{INDEXNOW_KEY}.txt`. The same value is also available at `https://getfactorycover.com/indexnow-key.txt`. Confirm the root file returns only the key before submitting URLs.
+
+### First full submission
+
+IndexNow is meant for new or changed URLs. A first full sitemap submission is appropriate for this new domain. Later runs should cover URLs that actually changed. The nightly NHTSA data refresh already redeploys Production, so this project does not ping IndexNow on every deploy.
+
+After the Production deploy that includes the key file:
+
+1. Set `INDEXNOW_KEY` on Vercel Production and redeploy.
+2. Open `https://getfactorycover.com/{INDEXNOW_KEY}.txt` and confirm it shows the key.
+3. From a checkout of this repo, run:
+
+```bash
+INDEXNOW_KEY=your-key npm run indexnow
+```
+
+The script reads `.env.local` or `.env` when those files exist, downloads `/sitemap.xml`, and POSTs the URLs to `https://api.indexnow.org/indexnow` in batches of 10,000. Use `npm run indexnow -- --dry-run` to count URLs without submitting.
+
+You can also trigger the same full submission through the protected API after `INDEXNOW_SUBMIT_SECRET` is set:
+
+```bash
+curl -X POST https://getfactorycover.com/api/indexnow \
+  -H "Authorization: Bearer $INDEXNOW_SUBMIT_SECRET"
+```
+
+A `200` or `202` response from IndexNow means the batch was received. Search engines still decide whether to crawl each URL. Keep `/sitemap.xml` in place for ongoing discovery.

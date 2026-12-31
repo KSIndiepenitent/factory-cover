@@ -19,6 +19,16 @@ const nextConfig = {
       },
     ];
   },
+  async rewrites() {
+    const key = (process.env.INDEXNOW_KEY || "").trim();
+    if (!/^[A-Za-z0-9-]{8,128}$/.test(key)) return [];
+    return [
+      {
+        source: `/${key}.txt`,
+        destination: "/indexnow-key.txt",
+      },
+    ];
+  },
 };
 
 export default nextConfig;
