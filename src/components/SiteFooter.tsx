@@ -6,6 +6,7 @@ export function SiteFooter() {
       <div className="wrap">
         <nav className="footer-nav" aria-label="Site">
           <Link href="/guides">Guides</Link>
+          <Link href="/recalls.xml">New recalls feed</Link>
           <Link href="/methodology">Methodology</Link>
           <Link href="/about">About</Link>
           <Link href="/contact">Contact</Link>

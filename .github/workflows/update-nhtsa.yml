@@ -15,7 +15,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -36,6 +36,7 @@ jobs:
               "data/generated/programs.json",
               "data/generated/vehicles.json",
               "data/generated/car-recalls.json",
+              "data/generated/car-complaints.json",
               "data/generated/featured.json",
               "data/generated/recent.json",
               "data/generated/rv/meta.json",

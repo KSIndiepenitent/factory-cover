@@ -25,7 +25,9 @@ npm install
 npm run dev
 ```
 
-Car pages stay at `/`, `/makes/[make]`, and `/vehicle/[year]/[make]/[model]`. RV pages are `/rv`, `/rv/make/[make]`, and `/rv/vehicle/[year]/[make]/[model]`. Powersports pages are `/powersports`, `/powersports/make/[make]`, and `/powersports/vehicle/[year]/[make]/[model]`.
+Car pages stay at `/`, `/makes/[make]`, and `/vehicle/[year]/[make]/[model]`. RV pages are `/rv`, `/rv/make/[make]`, and `/rv/vehicle/[year]/[make]/[model]`. Powersports pages are `/powersports`, `/powersports/make/[make]`, and `/powersports/vehicle/[year]/[make]/[model]`. Owner guides are under `/guides`, and the data notes are at `/methodology`.
+
+The sitemap index is `/sitemap-index.xml`, with child sitemaps for hubs and guides, cars, RVs, and powersports. `/sitemap.xml` still lists every indexable URL so existing sitemap readers keep working. New recalls are listed at `/recalls.xml`.
 
 ## Partner links
 

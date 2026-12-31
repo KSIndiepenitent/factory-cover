@@ -41,6 +41,8 @@ export type VehicleRecord = {
   programIds: string[];
   recallCount?: number;
   recallIds?: string[];
+  complaintCount?: number;
+  complaintComponents?: string[];
 };
 
 export type Meta = {
@@ -52,6 +54,7 @@ export type Meta = {
   makeCount: number;
   pdfResolved: number;
   recallCount?: number;
+  complaintCount?: number;
   modelYears: [number, number];
 };
 

@@ -256,6 +256,19 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 .footer-nav a:hover { color: var(--copper); }
 
+.link-grid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 18px;
+}
+.link-grid a { font-weight: 700; }
+.link-grid span { display: block; color: var(--muted); font-size: 0.88rem; }
+.jump-list { margin-bottom: 16px; }
+.jump-list h2 { margin-top: 0; font-size: 1.2rem; }
+
 .briefing { margin-bottom: 16px; }
 .briefing h2 { margin-top: 0; }
 .guide-list { list-style: none; padding: 0; margin: 0 0 12px; }
@@ -285,7 +298,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (max-width: 640px) {
   .wrap { width: min(var(--max), calc(100% - 20px)); }
   .header-row { align-items: flex-start; flex-direction: column; padding: 12px 0; }
-  .picker, .cards, .cards-3, .two, .make-grid { grid-template-columns: 1fr; }
+  .picker, .cards, .cards-3, .two, .make-grid, .link-grid { grid-template-columns: 1fr; }
   .search-row { flex-direction: column; }
   .hero { padding-top: 22px; }
 }

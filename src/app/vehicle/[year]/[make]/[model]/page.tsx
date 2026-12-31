@@ -7,7 +7,6 @@ import { SafetyPanel } from "@/components/SafetyPanel";
 import { GuideLinks } from "@/components/GuideLinks";
 import { VehicleBriefing } from "@/components/VehicleBriefing";
 import {
-  adjacentYears,
   categoryLabel,
   formatLongDate,
   getMeta,
@@ -15,9 +14,9 @@ import {
   groupPrograms,
   programsForVehicle,
   recallsForVehicle,
-  topModelsForMake,
   latestCarDate,
 } from "@/lib/data";
+import { nearbyIndexableCarYears, relatedIndexableCars } from "@/lib/links";
 import { carBriefingSentences } from "@/lib/briefing";
 import { carIndexable, carRecordCount } from "@/lib/quality";
 import { pageMetadata, vehicleDescription, vehicleFaqs, vehicleTitle } from "@/lib/seo";
@@ -46,14 +45,15 @@ export default async function VehiclePage({ params }: { params: Promise<Params> 
   const programs = programsForVehicle(vehicle);
   const groups = groupPrograms(programs);
   const recalls = recallsForVehicle(vehicle);
-  const nearby = adjacentYears(vehicle);
-  const related = topModelsForMake(vehicle.makeSlug, vehicle.modelSlug);
+  const nearby = nearbyIndexableCarYears(vehicle);
+  const related = relatedIndexableCars(vehicle);
   const faqs = vehicleFaqs(vehicle, programs);
   const site = await resolveSiteUrl();
   const meta = getMeta();
   const path = `/vehicle/${vehicle.year}/${vehicle.makeSlug}/${vehicle.modelSlug}`;
   const name = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
-  const updated = formatLongDate(meta.generatedAt.slice(0, 10));
+  const newest = latestCarDate(vehicle, meta.generatedAt.slice(0, 10));
+  const updated = formatLongDate(newest);
   const recordCount = carRecordCount(vehicle);
   const indexable = carIndexable(vehicle);
   const briefing = carBriefingSentences({ name, programs, recalls });
@@ -106,7 +106,7 @@ export default async function VehiclePage({ params }: { params: Promise<Params> 
             : "No warranty extension, special-coverage program, customer-satisfaction campaign, or matched safety recall in this lookup names this year, make, and model."}
         </p>
         <p className="meta-line">
-          Extract refreshed {updated}. Newest filing on this page: {formatLongDate(latestCarDate(vehicle, meta.generatedAt.slice(0, 10)))}.
+          Newest filing on this page: {updated}. Confirm open recalls by VIN at nhtsa.gov/recalls.
         </p>
 
         <VehicleBriefing
@@ -139,13 +139,13 @@ export default async function VehiclePage({ params }: { params: Promise<Params> 
               <span key={row.modelSlug}>
                 {index ? " · " : ""}
                 <Link href={`/vehicle/${row.year}/${vehicle.makeSlug}/${row.modelSlug}`}>
-                  {row.year} {row.model}
+                  {row.year} {vehicle.make} {row.model} filings
                 </Link>
               </span>
             ))}
           </p>
           <p>
-            <Link href={`/makes/${vehicle.makeSlug}`}>All {vehicle.make} models</Link> are listed on the make page, with a year link for every model in this lookup.
+            <Link href={`/makes/${vehicle.makeSlug}`}>All {vehicle.make} models with enough filings to summarize</Link> are listed on the make page.
           </p>
         </nav>
 
@@ -261,7 +261,11 @@ export default async function VehiclePage({ params }: { params: Promise<Params> 
                 <Link href="/guides/check-whether-a-recall-was-done">How to check whether a recall was already done</Link>
               </p>
             </section>
-            <SafetyPanel year={vehicle.year} apiMake={vehicle.apiMake} apiModel={vehicle.apiModel} />
+            <SafetyPanel
+              recallCount={recalls.length}
+              complaintCount={vehicle.complaintCount || 0}
+              complaintComponents={vehicle.complaintComponents || []}
+            />
             <PartnerCards hasPrograms={programs.length > 0} />
             <AdSlot placement="sidebar" />
           </div>

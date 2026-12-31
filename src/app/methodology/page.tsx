@@ -79,9 +79,15 @@ export default function MethodologyPage() {
       <p>
         Every year, make, and model in the extract still has a lookup page, because an owner may
         need a single filing. Pages with at least {INDEX_MIN_RECORDS} distinct filings are the ones
-        listed in the sitemap. Pages with fewer records stay available from the picker and the make
-        lists.
+        listed in the sitemap. Pages with fewer records stay available from the picker. Make pages
+        link only to the summarized years.
       </p>
+      {cars.complaintCount ? (
+        <p>
+          Car pages also show {cars.complaintCount.toLocaleString()} matched NHTSA complaint records
+          from the public complaints file. Those counts are stored during the nightly refresh.
+        </p>
+      ) : null}
       <h2>Limits</h2>
       <p>
         A year, make, and model match does not prove that a specific VIN is included. Production

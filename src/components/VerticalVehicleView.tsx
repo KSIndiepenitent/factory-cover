@@ -10,7 +10,6 @@ import { verticalIndexable, verticalRecordCount } from "@/lib/quality";
 import { pageUrl, resolveSiteUrl } from "@/lib/site";
 import type { VerticalId } from "@/lib/types";
 import {
-  adjacentVerticalYears,
   bulletinsForVehicle,
   cpscForVehicle,
   getVerticalMeta,
@@ -19,6 +18,7 @@ import {
   recallsForVehicle,
   verticalBase,
 } from "@/lib/vertical";
+import { nearbyIndexableVerticalYears } from "@/lib/links";
 
 export async function VerticalVehicleView({
   vertical,
@@ -36,14 +36,15 @@ export async function VerticalVehicleView({
   const bulletins = bulletinsForVehicle(vertical, vehicle);
   const recalls = recallsForVehicle(vertical, vehicle);
   const cpsc = cpscForVehicle(vertical, vehicle);
-  const nearby = adjacentVerticalYears(vertical, vehicle);
+  const nearby = nearbyIndexableVerticalYears(vertical, vehicle);
   const site = await resolveSiteUrl();
   const meta = getVerticalMeta(vertical);
   const base = verticalBase(vertical);
   const path = `${base}/vehicle/${vehicle.year}/${vehicle.makeSlug}/${vehicle.modelSlug}`;
   const noun = vertical === "rv" ? "RV" : "vehicle";
   const name = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
-  const updated = formatLongDate(meta.generatedAt.slice(0, 10));
+  const newest = latestVerticalDate(vertical, vehicle, meta.generatedAt.slice(0, 10));
+  const updated = formatLongDate(newest);
   const recordCount = verticalRecordCount(vehicle);
   const indexable = verticalIndexable(vehicle);
   const briefing = verticalBriefingSentences({ name, noun, bulletins, recalls, cpsc });
@@ -80,7 +81,7 @@ export async function VerticalVehicleView({
             : `No bulletin or recall in this lookup names this year, make, and model.`}
         </p>
         <p className="meta-line">
-          Extract refreshed {updated}. Newest filing on this page: {formatLongDate(latestVerticalDate(vertical, vehicle, meta.generatedAt.slice(0, 10)))}.
+          Newest filing on this page: {updated}. Confirm open recalls by VIN.
         </p>
 
         <VehicleBriefing
