@@ -57,7 +57,7 @@ export function SafetyPanel({
     <aside className="panel side-card">
       <h2>NHTSA recalls and complaints</h2>
       <p className="note">
-        Live counts from NHTSA for this year, make, and model. Recalls are separate from warranty extensions.
+        Live counts from NHTSA for this year, make, and model. The recall list on this page comes from the downloaded NHTSA file. Confirm open recalls by VIN.
       </p>
       {status === "loading" ? <p>Checking NHTSA…</p> : null}
       {status === "error" ? (

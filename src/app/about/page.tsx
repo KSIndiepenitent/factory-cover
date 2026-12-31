@@ -28,7 +28,10 @@ export default function AboutPage() {
         The lookup is built from official public NHTSA recall datasets and manufacturer
         communications datasets. A nightly refresh downloads the current NHTSA files, rebuilds the
         site data, and publishes the updated pages. Powersports pages can also show a CPSC off-road
-        recall when the year, make, and model match cleanly with the NHTSA extract.
+        recall when the year, make, and model match cleanly with the NHTSA extract. The{" "}
+        <Link href="/methodology">methodology page</Link> lists the files, filters, and refresh
+        dates. Owner steps for VIN checks and refused repairs are on the{" "}
+        <Link href="/guides">guides page</Link>.
       </p>
       <h2>Independent of NHTSA and manufacturers</h2>
       <p>

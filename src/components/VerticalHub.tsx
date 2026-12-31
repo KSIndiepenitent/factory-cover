@@ -2,6 +2,7 @@ import Link from "next/link";
 import { HubJsonLd } from "@/components/HubJsonLd";
 import { VerticalPicker } from "@/components/VerticalPicker";
 import { formatLongDate } from "@/lib/data";
+import { guidesForVertical } from "@/lib/guides";
 import type { VerticalId } from "@/lib/types";
 import {
   getVerticalMeta,
@@ -26,6 +27,7 @@ export function VerticalHub({
   const recent = recentVerticalBulletins(vertical, 6);
   const base = verticalBase(vertical);
   const updated = formatLongDate(meta.generatedAt.slice(0, 10));
+  const guides = guidesForVertical(vertical);
 
   const hubName =
     vertical === "rv"
@@ -60,6 +62,25 @@ export function VerticalHub({
             <span><strong>{meta.vehicleCount.toLocaleString()}</strong> year/make/model pages</span>
             <span><strong>{meta.makeCount}</strong> makes</span>
             <span>Updated {updated}</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
+          <h2>Owner guides</h2>
+          <p className="sub">
+            Confirm the VIN after you find a listing. Extract refreshed {updated}.{" "}
+            <Link href="/methodology">Methodology and data sources</Link>.
+          </p>
+          <div className="cards cards-3">
+            {guides.map((guide) => (
+              <Link key={guide.href} href={guide.href} className="card">
+                <span className="tag">Guide</span>
+                <strong>{guide.title}</strong>
+                <span>{guide.blurb}</span>
+              </Link>
+            ))}
           </div>
         </div>
       </section>

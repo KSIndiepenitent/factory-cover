@@ -13,6 +13,7 @@ export function SiteHeader() {
           <Link href="/rv" className="nav-vertical">RVs</Link>
           <Link href="/powersports" className="nav-vertical">Powersports</Link>
           <Link href="/makes">Browse makes</Link>
+          <Link href="/guides">Guides</Link>
           <Link href="/recent">Recently added</Link>
           <Link href="/search">Search</Link>
         </nav>

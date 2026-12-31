@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { VerticalVehicleView } from "@/components/VerticalVehicleView";
+import { verticalIndexable } from "@/lib/quality";
 import { pageMetadata } from "@/lib/seo";
 import { bulletinsForVehicle, getVerticalVehicle, recallsForVehicle } from "@/lib/vertical";
 
@@ -16,6 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     `/rv/vehicle/${vehicle.year}/${vehicle.makeSlug}/${vehicle.modelSlug}`,
     `${name} RV Recalls and Service Bulletins | Factory Cover`,
     `${bulletins.length} manufacturer bulletins and ${recalls.length} NHTSA safety recalls for the ${name}.`,
+    { index: verticalIndexable(vehicle) },
   );
 }
 

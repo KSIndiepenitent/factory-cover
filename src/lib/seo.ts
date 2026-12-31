@@ -2,13 +2,20 @@ import type { Metadata } from "next";
 import type { Program, VehicleRecord } from "./types";
 import { pageUrl, resolveSiteUrl } from "./site";
 
-export async function pageMetadata(path: string, title: string, description: string): Promise<Metadata> {
+export async function pageMetadata(
+  path: string,
+  title: string,
+  description: string,
+  options?: { index?: boolean },
+): Promise<Metadata> {
   const site = await resolveSiteUrl();
   const url = pageUrl(site, path);
+  const index = options?.index !== false;
   return {
     title: { absolute: title },
     description,
     alternates: { canonical: url },
+    robots: index ? { index: true, follow: true } : { index: false, follow: true },
     openGraph: {
       title,
       description,
@@ -24,14 +31,17 @@ export function vehicleTitle(vehicle: VehicleRecord, count: number): string {
   return `${vehicle.year} ${vehicle.make} ${vehicle.model} Warranty Extensions & Special Coverage (${programs}) | Factory Cover`;
 }
 
-export function vehicleDescription(vehicle: VehicleRecord, programs: Program[]): string {
+export function vehicleDescription(vehicle: VehicleRecord, programs: Program[], recallCount = 0): string {
   const name = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
-  if (!programs.length) {
-    return `Warranty extension lookup for the ${name}. No matching special coverage or customer satisfaction filing is in this NHTSA extract. Confirm the VIN with an authorized dealer.`;
+  if (!programs.length && !recallCount) {
+    return `Warranty and recall lookup for the ${name}. No matching special coverage filing or NHTSA safety recall is in this extract. Confirm the VIN at nhtsa.gov/recalls.`;
   }
   const parts = [...new Set(programs.flatMap((program) => program.components))].slice(0, 3);
   const partText = parts.length ? ` Components named in the filings include ${parts.join(", ")}.` : "";
-  return `${programs.length} warranty extension and special coverage filings for the ${name}, taken from public NHTSA manufacturer communications.${partText}`;
+  const recallText = recallCount
+    ? ` ${recallCount} NHTSA safety recall${recallCount === 1 ? "" : "s"} also match this year, make, and model.`
+    : "";
+  return `${programs.length} warranty extension and special coverage filings for the ${name}, taken from public NHTSA manufacturer communications.${recallText}${partText}`;
 }
 
 export function vehicleFaqs(vehicle: VehicleRecord, programs: Program[]): { question: string; answer: string }[] {
@@ -68,6 +78,10 @@ export function vehicleFaqs(vehicle: VehicleRecord, programs: Program[]): { ques
     {
       question: `Where is the official document for the ${name}?`,
       answer: `Each record shows the NHTSA document ID and the date NHTSA received the filing. When NHTSA has posted the file, the button opens the official PDF on static.nhtsa.gov.`,
+    },
+    {
+      question: `How do I check open recalls for a specific ${name}?`,
+      answer: `Enter the 17-character VIN at nhtsa.gov/recalls. That lookup shows unrepaired safety recalls for that VIN. A year, make, and model page cannot tell you whether a prior owner already had the recall repaired.`,
     },
   ];
 }

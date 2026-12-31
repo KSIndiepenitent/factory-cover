@@ -3,6 +3,7 @@ import { HubJsonLd } from "@/components/HubJsonLd";
 import { VehiclePicker } from "@/components/VehiclePicker";
 import { getFeatured, getMeta, getRecent } from "@/lib/data";
 import { categoryLabel, formatLongDate } from "@/lib/data";
+import { GUIDES } from "@/lib/guides";
 import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata() {
@@ -40,6 +41,7 @@ export default function HomePage() {
           <VehiclePicker />
           <div className="stats">
             <span><strong>{meta.programCount.toLocaleString()}</strong> programs</span>
+            {meta.recallCount ? <span><strong>{meta.recallCount.toLocaleString()}</strong> matched safety recalls</span> : null}
             <span><strong>{meta.coveredVehicleCount.toLocaleString()}</strong> year/make/model pages with a match</span>
             <span><strong>{meta.makeCount}</strong> makes</span>
             <span>Updated {updated}</span>
@@ -67,6 +69,25 @@ export default function HomePage() {
               <strong>Motorcycle, ATV, and UTV recalls</strong>
               <span>Harley-Davidson, Indian, Can-Am, Polaris, Honda powersports, and more.</span>
             </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
+          <h2>Owner guides</h2>
+          <p className="sub">
+            These notes cover VIN checks, bulletins, and what to do when a shop will not complete a recall.{" "}
+            <Link href="/methodology">How the data is built</Link>.
+          </p>
+          <div className="cards">
+            {GUIDES.slice(0, 4).map((guide) => (
+              <Link key={guide.href} href={guide.href} className="card">
+                <span className="tag">Guide</span>
+                <strong>{guide.title}</strong>
+                <span>{guide.blurb}</span>
+              </Link>
+            ))}
           </div>
         </div>
       </section>

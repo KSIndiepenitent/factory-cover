@@ -35,6 +35,7 @@ jobs:
               "data/generated/meta.json",
               "data/generated/programs.json",
               "data/generated/vehicles.json",
+              "data/generated/car-recalls.json",
               "data/generated/featured.json",
               "data/generated/recent.json",
               "data/generated/rv/meta.json",

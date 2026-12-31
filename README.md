@@ -8,7 +8,7 @@ Public lookup for manufacturer warranty extensions, special-coverage programs, a
 python3 scripts/update_nhtsa.py --verify-pdfs
 ```
 
-The script downloads NHTSA’s public manufacturer-communication zips (`TSBS_RECEIVED_1995-1999.zip` through `TSBS_RECEIVED_2025-2026.zip`) and the recalls flat file (`FLAT_RCL_POST_2010.zip`). It keeps mainstream passenger cars and trucks for model years 2000–2027, then builds the RV and powersports lookups from the same files.
+The script downloads NHTSA’s public manufacturer-communication zips (`TSBS_RECEIVED_1995-1999.zip` through `TSBS_RECEIVED_2025-2026.zip`) and the recalls flat file (`FLAT_RCL_POST_2010.zip`). It keeps mainstream passenger cars and trucks for model years 2000 to 2027, attaches matching NHTSA safety recalls to those car pages, then builds the RV and powersports lookups from the same files.
 
 A car record is kept when NHTSA types it `Warranty Program/Extension`, or when the summary mentions `warranty extension`, `extended warranty coverage`, `special coverage`, `warranty enhancement`, or `customer satisfaction`.
 

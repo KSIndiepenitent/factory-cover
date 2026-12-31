@@ -850,6 +850,148 @@ def write_json(path: Path, payload) -> None:
     log(f"  {path.relative_to(ROOT)} ({path.stat().st_size:,} bytes)")
 
 
+def _read_json(path: Path, default):
+    if not path.exists():
+        return default
+    try:
+        return json.loads(path.read_text())
+    except json.JSONDecodeError:
+        return default
+
+
+def attach_car_recalls(recall_zip: Path | None) -> None:
+    """Attach NHTSA safety recalls to existing passenger-car vehicle pages.
+
+    Recalls are matched to the current car catalog by year, make, and model.
+    RV and powersports rows stay in those verticals. If the recalls zip is
+    unavailable, the last committed car recall files are kept.
+    """
+    vehicles_path = OUT_DIR / "vehicles.json"
+    recalls_path = OUT_DIR / "car-recalls.json"
+    meta_path = OUT_DIR / "meta.json"
+    vehicles = _read_json(vehicles_path, [])
+    if not isinstance(vehicles, list) or not vehicles:
+        log("WARNING: no car vehicles to attach recalls to")
+        return
+
+    index = {
+        f"{row['year']}|{row['makeSlug']}|{row['modelSlug']}": row
+        for row in vehicles
+        if isinstance(row, dict)
+    }
+    for row in vehicles:
+        row["recallIds"] = []
+        row["recallCount"] = 0
+
+    if recall_zip is None:
+        previous_recalls = _read_json(recalls_path, [])
+        previous_vehicles = _read_json(vehicles_path, [])
+        log("WARNING: recalls feed unavailable; keeping previously committed car recalls")
+        if isinstance(previous_vehicles, list):
+            restored = 0
+            for old in previous_vehicles:
+                if not isinstance(old, dict):
+                    continue
+                key = f"{old.get('year')}|{old.get('makeSlug')}|{old.get('modelSlug')}"
+                current = index.get(key)
+                ids = old.get("recallIds") or []
+                if current is None or not ids:
+                    continue
+                current["recallIds"] = list(ids)
+                current["recallCount"] = len(current["recallIds"])
+                restored += 1
+            log(f"preserved recalls on {restored} car vehicles")
+        if isinstance(previous_recalls, list):
+            write_json(recalls_path, previous_recalls)
+        write_json(vehicles_path, vehicles)
+        meta = _read_json(meta_path, {})
+        if isinstance(meta, dict):
+            meta["recallCount"] = len(previous_recalls) if isinstance(previous_recalls, list) else 0
+            meta["source"] = "NHTSA manufacturer communications (TSBS flat files) and NHTSA recalls"
+            write_json(meta_path, meta)
+            write_json(PUBLIC_DATA / "meta.json", meta)
+        return
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from nhtsa_verticals import classify_row, iter_recall_rows
+
+    recalls: dict[str, dict] = {}
+    matched_rows = 0
+    for parts in iter_recall_rows(recall_zip):
+        camp = (parts[1] or "").strip()
+        make = parts[2]
+        model = parts[3]
+        year = parts[4]
+        mfr_camp = (parts[5] or "").strip()
+        component = (parts[6] or "").strip()
+        rtype = (parts[10] or "").strip()
+        report_date = format_date(parts[15] if len(parts) > 15 else "")
+        defect = clean_summary(parts[19] if len(parts) > 19 else "")
+        consequence = clean_summary(parts[20] if len(parts) > 20 else "")
+        remedy = clean_summary(parts[21] if len(parts) > 21 else "")
+        notes = clean_summary(parts[22] if len(parts) > 22 else "")
+        do_not_drive = (parts[27] if len(parts) > 27 else "").strip()
+        park_outside = (parts[28] if len(parts) > 28 else "").strip()
+        if rtype and rtype != "V":
+            continue
+        if classify_row(make, model):
+            continue
+        make_key = normalize_make_key(make)
+        display_make = MAINSTREAM_MAKES.get(make_key)
+        if not display_make:
+            continue
+        model_clean = clean_model_raw(model)
+        if is_excluded_model(make_key, model_clean):
+            continue
+        year_n = parse_year(year)
+        if year_n is None or not camp:
+            continue
+        make_slug = slugify(display_make)
+        model_slug = slugify(display_model(model_clean))
+        if not model_slug:
+            continue
+        key = f"{year_n}|{make_slug}|{model_slug}"
+        vehicle = index.get(key)
+        if vehicle is None:
+            continue
+        matched_rows += 1
+        if camp not in vehicle["recallIds"]:
+            vehicle["recallIds"].append(camp)
+        rec = recalls.get(camp)
+        if rec is None:
+            rec = {
+                "id": camp,
+                "mfrCampaign": mfr_camp,
+                "component": component,
+                "date": report_date,
+                "defect": defect[:700],
+                "consequence": consequence[:400],
+                "remedy": remedy[:500],
+                "notes": notes[:280],
+                "doNotDrive": do_not_drive.upper() == "YES",
+                "parkOutside": park_outside.upper() == "YES",
+                "url": f"https://www.nhtsa.gov/recalls?nhtsaId={camp}",
+                "vehicleCount": 0,
+            }
+            recalls[camp] = rec
+        rec["vehicleCount"] += 1
+
+    for row in vehicles:
+        row["recallCount"] = len(row.get("recallIds") or [])
+
+    recall_list = sorted(recalls.values(), key=lambda item: (item["date"], item["id"]), reverse=True)
+    write_json(recalls_path, recall_list)
+    write_json(vehicles_path, vehicles)
+
+    meta = _read_json(meta_path, {})
+    if isinstance(meta, dict):
+        meta["recallCount"] = len(recall_list)
+        meta["source"] = "NHTSA manufacturer communications (TSBS flat files) and NHTSA recalls"
+        write_json(meta_path, meta)
+        write_json(PUBLIC_DATA / "meta.json", meta)
+    log(f"attached {len(recall_list)} car recalls across {matched_rows} vehicle rows")
+
+
 def verify_pdfs(programs_path: Path, sample: int = 4) -> None:
     programs = json.loads(programs_path.read_text())
     checked = 0
@@ -889,16 +1031,16 @@ def main() -> int:
     zips = download_zips(force=args.force_download, source_dir=args.source_dir)
 
     recall_zip = None
-    if not args.cars_only:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from nhtsa_verticals import download_recalls
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from nhtsa_verticals import download_recalls
 
-        # Fetch the bulk recalls zip before thousands of PDF API lookups so a
-        # later CDN throttle cannot discard an otherwise successful refresh.
-        recall_zip = download_recalls(force=args.force_download)
+    # Fetch the bulk recalls zip before thousands of PDF API lookups so a
+    # later CDN throttle cannot discard an otherwise successful refresh.
+    recall_zip = download_recalls(force=args.force_download)
 
     if not args.verticals_only:
         meta = build(zips, resolve=not args.skip_pdf)
+        attach_car_recalls(recall_zip)
         if args.verify_pdfs:
             verify_pdfs(OUT_DIR / "programs.json")
         log(json.dumps({k: meta[k] for k in ("programCount", "vehicleCount", "coveredVehicleCount", "pdfResolved", "generatedAt")}))
